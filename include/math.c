@@ -24,7 +24,7 @@ static const float sin_poly[] = {
 	-76.70591896,
 	81.60529427,	
 	-41.34171592,
-	6.283186
+	6.2831853
 };
 
 float sin(float f)

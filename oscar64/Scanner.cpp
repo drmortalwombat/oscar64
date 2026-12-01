@@ -2714,7 +2714,7 @@ void Scanner::ParseNumberToken(void)
 			}
 		}
 
-		if (mTokenChar != '.')
+		if (mTokenChar != '.' && mTokenChar != 'E' && mTokenChar != 'e')
 		{
 			if (zerostart)
 				mant = moctal;
@@ -2756,17 +2756,20 @@ void Scanner::ParseNumberToken(void)
 		{
 			double	facc = double(mant), fract = 1.0;
 
-			NextChar();
-
-			while (mTokenChar >= '0' && mTokenChar <= '9')
+			if (mTokenChar == '.')
 			{
-				facc *= 10;
-				fract *= 10;
-				facc += (int)mTokenChar - (int)'0';
 				NextChar();
-			}
 
-			facc /= fract;
+				while (mTokenChar >= '0' && mTokenChar <= '9')
+				{
+					facc *= 10;
+					fract *= 10;
+					facc += (int)mTokenChar - (int)'0';
+					NextChar();
+				}
+
+				facc /= fract;
+			}
 
 			if (mTokenChar == 'e' || mTokenChar == 'E')
 			{
