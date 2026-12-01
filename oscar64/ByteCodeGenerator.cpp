@@ -3188,6 +3188,9 @@ void ByteCodeBasicBlock::CallAssembler(InterCodeProcedure* proc, const InterInst
 {
 	if (ins->mSrc[0].mTemp < 0)
 	{
+		if (ins->mNumOperands > 1 && ins->mSrc[0].mLinkerObject->mNumTemporaries)
+			ins->mSrc[0].mLinkerObject = ins->mSrc[0].mLinkerObject->CloneAssembler(proc->mModule->mLinker);
+
 		ByteCodeInstruction	bins(BC_JSR);
 		bins.mRelocate = true;
 		bins.mLinkerObject = ins->mSrc[0].mLinkerObject;
@@ -3202,6 +3205,7 @@ void ByteCodeBasicBlock::CallAssembler(InterCodeProcedure* proc, const InterInst
 			else
 				ins->mSrc[0].mLinkerObject->mTemporaries[i - 1] = BC_REG_TMP + proc->mTempOffset[ins->mSrc[i].mTemp];
 		}
+		ins->mSrc[0].mLinkerObject->mNumTemporaries = ins->mNumOperands - 1;
 		mIns.Push(bins);
 	}
 
