@@ -612,8 +612,8 @@ bool Compiler::GenerateCode(void)
 				}
 				else
 				{
-					regionStartup = mLinker->AddRegion(identStartup, 0x1c01, 0x1c80);
-					regionLowcode = mLinker->AddRegion(identLowcode, 0x1c80, 0x1d00);
+					regionStartup = mLinker->AddRegion(identStartup, 0x1c01, 0x1d00);
+					regionLowcode = mLinker->AddRegion(identLowcode, 0x1e00, 0x1e80);
 				}
 				regionLowcode->AddSection(mCompilationUnits->mSectionLowCode);
 				break;
@@ -632,8 +632,8 @@ bool Compiler::GenerateCode(void)
 				}
 				else
 				{
-					regionStartup = mLinker->AddRegion(identStartup, 0x1001, 0x1080);
-					regionLowcode = mLinker->AddRegion(identLowcode, 0x1080, 0x1180);
+					regionStartup = mLinker->AddRegion(identStartup, 0x1001, 0x1100);
+					regionLowcode = mLinker->AddRegion(identLowcode, 0x1100, 0x1200);
 				}
 				regionLowcode->AddSection(mCompilationUnits->mSectionLowCode);
 				break;
@@ -743,7 +743,9 @@ bool Compiler::GenerateCode(void)
 	LinkerSection* sectionBytecode = nullptr;
 	if (regionBytecode)
 	{
-		sectionBytecode = mLinker->AddSection(identBytecode, LST_DATA);
+		sectionBytecode = mLinker->FindSection(identBytecode);
+		if (!sectionBytecode)
+			sectionBytecode = mLinker->AddSection(identBytecode, LST_DATA);
 	}
 
 	regionStartup->AddSection(sectionStartup);
@@ -774,7 +776,7 @@ bool Compiler::GenerateCode(void)
 					if (mCompilerOptions & COPT_TARGET_CRT)
 						regionMain = mLinker->AddRegion(identMain, 0x1d00, 0x8000);
 					else
-						regionMain = mLinker->AddRegion(identMain, 0x1e00, 0xfe00);
+						regionMain = mLinker->AddRegion(identMain, 0x1e80, 0xfe00);
 					break;
 				case TMACH_C128B:
 					if (mCompilerOptions & COPT_TARGET_CRT)
