@@ -34,6 +34,7 @@ struct NativeRegisterData
 	uint32						mFlags;
 	NativeRegisterDataMode		mMode;
 	uint8						mMinVal, mMaxVal, mMask;
+	bool						mLocal;
 
 	NativeRegisterData(void);
 
@@ -58,6 +59,7 @@ struct NativeRegisterDataSet
 	void Reset(int reg);
 	void ResetMask(int reg);
 	void ResetAliasing(int reg);
+	void ResetLocal(void);
 
 	void Reset(void);
 	void ResetMask(void);
@@ -77,6 +79,7 @@ struct NativeRegisterDataSet
 	void Intersect(const NativeRegisterDataSet& set);
 	void IntersectMask(const NativeRegisterDataSet& set);
 	void ResetAliasing(void);
+
 
 protected:
 	NativeRegisterData		mRegs[261];

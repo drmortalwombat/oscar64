@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"runner_init"
+#define CHECK_FUNC			"print"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -89,6 +89,7 @@ void NativeRegisterData::Set(NativeRegisterDataMode mode, int value, LinkerObjec
 	mUnique = GlobalValueNumber++;
 	mMinVal = minv;
 	mMaxVal = maxv;
+	mLocal = true;
 }
 
 void NativeRegisterData::Reset(void)
@@ -98,6 +99,7 @@ void NativeRegisterData::Reset(void)
 	mValue = mUnique = GlobalValueNumber++;
 	mMinVal = 0;
 	mMaxVal = 255;
+	mLocal = true;
 }
 
 void NativeRegisterData::ResetMask(void)
@@ -203,6 +205,13 @@ void NativeRegisterDataSet::ResetMask(void)
 {
 	for (int i = 0; i < NUM_REGS; i++)
 		mRegs[i].ResetMask();
+}
+
+void NativeRegisterDataSet::ResetLocal(void)
+{
+	mRegs[CPU_REG_A].mLocal = false;
+	mRegs[CPU_REG_X].mLocal = false;
+	mRegs[CPU_REG_Y].mLocal = false;
 }
 
 void NativeRegisterDataSet::ResetCall(const NativeCodeInstruction& ins, int fastCallBase, bool final)
@@ -3912,7 +3921,7 @@ bool NativeCodeInstruction::ValueForwarding(NativeRegisterDataSet& data, AsmInsT
 	case ASMIT_LDA:
 		if (mMode == ASMIM_IMMEDIATE)
 		{
-			if (data[CPU_REG_A].mMode == NRDM_IMMEDIATE && data[CPU_REG_A].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z))
+			if (data[CPU_REG_A].mMode == NRDM_IMMEDIATE && data[CPU_REG_A].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z) && data[CPU_REG_A].mLocal)
 			{
 				mType = ASMIT_NOP;
 				mMode = ASMIM_IMPLIED;
@@ -3929,7 +3938,7 @@ bool NativeCodeInstruction::ValueForwarding(NativeRegisterDataSet& data, AsmInsT
 			if (data[CPU_REG_A].mMode == NRDM_IMMEDIATE_ADDRESS &&
 				data[CPU_REG_A].mLinkerObject == mLinkerObject &&
 				data[CPU_REG_A].mFlags == mFlags &&
-				data[CPU_REG_A].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z))
+				data[CPU_REG_A].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z) && data[CPU_REG_A].mLocal)
 			{
 				mType = ASMIT_NOP;
 				mMode = ASMIM_IMPLIED;
@@ -4202,7 +4211,7 @@ bool NativeCodeInstruction::ValueForwarding(NativeRegisterDataSet& data, AsmInsT
 		data.ResetX();
 		if (mMode == ASMIM_IMMEDIATE)
 		{
-			if (data[CPU_REG_X].mMode == NRDM_IMMEDIATE && data[CPU_REG_X].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z))
+			if (data[CPU_REG_X].mMode == NRDM_IMMEDIATE && data[CPU_REG_X].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z) && data[CPU_REG_X].mLocal)
 			{
 				mType = ASMIT_NOP;
 				mMode = ASMIM_IMPLIED;
@@ -4251,7 +4260,7 @@ bool NativeCodeInstruction::ValueForwarding(NativeRegisterDataSet& data, AsmInsT
 		data.ResetY();
 		if (mMode == ASMIM_IMMEDIATE)
 		{
-			if (data[CPU_REG_Y].mMode == NRDM_IMMEDIATE && data[CPU_REG_Y].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z))
+			if (data[CPU_REG_Y].mMode == NRDM_IMMEDIATE && data[CPU_REG_Y].mValue == mAddress && !(mLive & LIVE_CPU_REG_Z) && data[CPU_REG_Y].mLocal)
 			{
 				mType = ASMIT_NOP;
 				mMode = ASMIM_IMPLIED;
@@ -32746,7 +32755,7 @@ bool NativeCodeBasicBlock::JoinTailCodeSequences(bool loops)
 				if (mIns[0].mType == ASMIT_LDY && mIns[0].mMode == ASMIM_ZERO_PAGE && !(mIns[0].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_Z)))
 				{
 					if (lblock->mIns[ls - 2].mType == ASMIT_LDA && lblock->mIns[ls - 2].mMode == ASMIM_ZERO_PAGE && lblock->mIns[ls - 2].mAddress == mIns[0].mAddress &&
-						lblock->mIns[ls - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, lblock->mIns[ls - 1].mMode) && !(lblock->mIns[ls - 1].mLive & LIVE_CPU_REG_A))
+						lblock->mIns[ls - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, lblock->mIns[ls - 1].mMode) && !(lblock->mIns[ls - 1].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_Y)))
 					{
 						lblock->mIns[ls - 2].mType = ASMIT_LDY; lblock->mIns[ls - 2].mLive |= LIVE_CPU_REG_Y;
 						lblock->mIns[ls - 1].mType = ASMIT_CPY; lblock->mIns[ls - 1].mLive |= LIVE_CPU_REG_Y;
@@ -32784,7 +32793,7 @@ bool NativeCodeBasicBlock::JoinTailCodeSequences(bool loops)
 				else if (mIns[0].mType == ASMIT_LDX && mIns[0].mMode == ASMIM_ZERO_PAGE && !(mIns[0].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_Z)))
 				{
 					if (lblock->mIns[ls - 2].mType == ASMIT_LDA && lblock->mIns[ls - 2].mMode == ASMIM_ZERO_PAGE && lblock->mIns[ls - 2].mAddress == mIns[0].mAddress &&
-						lblock->mIns[ls - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPX, lblock->mIns[ls - 1].mMode) && !(lblock->mIns[ls - 1].mLive & LIVE_CPU_REG_A))
+						lblock->mIns[ls - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPX, lblock->mIns[ls - 1].mMode) && !(lblock->mIns[ls - 1].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_X)))
 					{
 						lblock->mIns[ls - 2].mType = ASMIT_LDX; lblock->mIns[ls - 2].mLive |= LIVE_CPU_REG_X;
 						lblock->mIns[ls - 1].mType = ASMIT_CPX; lblock->mIns[ls - 1].mLive |= LIVE_CPU_REG_X;
@@ -50717,13 +50726,17 @@ bool NativeCodeBasicBlock::ValueForwarding(NativeCodeProcedure* proc, const Nati
 #endif
 		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
 
+
+		if (!final && !immrop)
+		{
+			mNDataSet.ResetLocal();
+			mFDataSet.ResetLocal();
+		}
+
 		if (this->mTrueJump && this->mTrueJump->ValueForwarding(proc, mNDataSet, global, final, immrop))
 			changed = true;
 		if (this->mFalseJump && this->mFalseJump->ValueForwarding(proc, mFDataSet, global, final, immrop))
 			changed = true;
-
-
-
 	}
 
 	return changed;
@@ -51851,7 +51864,7 @@ bool NativeCodeBasicBlock::OptimizeSimpleLoopInvariant(NativeCodeProcedure* proc
 	}
 
 	if (sz >= 3 && mIns[0].mType == ASMIT_LDY && mIns[sz - 2].mType == ASMIT_LDA && mIns[0].SameEffectiveAddress(mIns[sz - 2]) &&
-		mIns[sz - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, mIns[sz - 1].mMode) && !(mIns[sz - 1].mLive & LIVE_CPU_REG_A))
+		mIns[sz - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, mIns[sz - 1].mMode) && !(mIns[sz - 1].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_Y)))
 	{
 		if (!prevBlock)
 			return OptimizeSimpleLoopInvariant(proc, full);
@@ -57099,7 +57112,7 @@ bool NativeCodeBasicBlock::OptimizeSingleEntryLoopInvariant(NativeCodeProcedure*
 				{
 					int tz = tail->mIns.Size();
 					if (tz >= 2 &&
-						tail->mIns[tz - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, tail->mIns[tz - 1].mMode) && !(tail->mIns[tz - 1].mLive & LIVE_CPU_REG_A) &&
+						tail->mIns[tz - 1].mType == ASMIT_CMP && HasAsmInstructionMode(ASMIT_CPY, tail->mIns[tz - 1].mMode) && !(tail->mIns[tz - 1].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_Y)) &&
 						tail->mIns[tz - 2].mType == ASMIT_LDA && tail->mIns[tz - 2].mMode == ASMIM_ZERO_PAGE && tail->mIns[tz - 2].mAddress == addr)
 					{
 						prev->mIns.Push(mIns[iy]);
