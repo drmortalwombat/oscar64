@@ -1569,11 +1569,13 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 								{
 									pdec->mOptFlags |= OPTF_VAR_NOCONST;
 									pdec->mOptFlags &= ~OPTF_VAR_CONST;
-									if (pdec->mBase->IsIntegerType())
+									if (pdec->mBase->IsIntegerType() && pex->mDecValue->mType == DT_CONST_INTEGER && pdec->mValue->mDecValue->mType == DT_CONST_INTEGER)
 									{
+										int64 previous = pdec->mBase->CastInteger(pdec->mValue->mDecValue->mInteger);
+										int64 current = pdec->mBase->CastInteger(pex->mDecValue->mInteger);
 										pdec->mOptFlags |= OPTF_VAR_RANGE_LIMITED;
-										pdec->mMinValue = int64min(pex->mDecValue->mInteger, pdec->mValue->mDecValue->mInteger);
-										pdec->mMaxValue = int64max(pex->mDecValue->mInteger, pdec->mValue->mDecValue->mInteger);
+										pdec->mMinValue = int64min(previous, current);
+										pdec->mMaxValue = int64max(previous, current);
 									}
 								}
 							}
@@ -1583,12 +1585,11 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 								pdec->mOptFlags |= OPTF_VAR_CONST;
 							}
 						}
-						else if (pex->mType == EX_VARIABLE && pdec->mBase->IsIntegerType() && pdec->mBase->CanAssign(pex->mDecType))
+						else if (pex->mType == EX_VARIABLE && pdec->mBase->IsIntegerType() && pex->mDecValue->mBase->IsIntegerType())
 						{
-							if (pdec->mOptFlags & OPTF_VAR_CONST)
+							if ((pdec->mOptFlags & OPTF_VAR_CONST) && pdec->mValue->mDecValue->mType == DT_CONST_INTEGER)
 							{
-								pdec->mMinValue = pdec->mValue->mDecValue->mInteger;
-								pdec->mMaxValue = pdec->mValue->mDecValue->mInteger;
+								pdec->mMinValue = pdec->mMaxValue = pdec->mBase->CastInteger(pdec->mValue->mDecValue->mInteger);
 
 								pdec->mOptFlags |= OPTF_VAR_RANGE_LIMITED;
 							}
@@ -1626,12 +1627,13 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 					}
 					else if (!(pdec->mFlags & DTF_FPARAM_UNUSED) && (pdec->mOptFlags & OPTF_VAR_RANGE_LIMITED))
 					{
-						if (pex->mType == EX_CONSTANT && pdec->mBase->IsIntegerType() && pdec->mBase->CanAssign(pex->mDecType))
+						if (pex->mType == EX_CONSTANT && pex->mDecValue->mType == DT_CONST_INTEGER && pdec->mBase->IsIntegerType())
 						{
-							pdec->mMinValue = int64min(pex->mDecValue->mInteger, pdec->mMinValue);
-							pdec->mMaxValue = int64max(pex->mDecValue->mInteger, pdec->mMaxValue);
+							int64 value = pdec->mBase->CastInteger(pex->mDecValue->mInteger);
+							pdec->mMinValue = int64min(value, pdec->mMinValue);
+							pdec->mMaxValue = int64max(value, pdec->mMaxValue);
 						}
-						else if (pex->mType == EX_VARIABLE && pdec->mBase->IsIntegerType() && pdec->mBase->CanAssign(pex->mDecType))
+						else if (pex->mType == EX_VARIABLE && pdec->mBase->IsIntegerType() && pex->mDecValue->mBase->IsIntegerType())
 						{
 							pdec->mMinValue = int64min(pdec->mMinValue, pex->mDecValue->mBase->MinInteger());
 							pdec->mMaxValue = int64max(pdec->mMaxValue, pex->mDecValue->mBase->MaxInteger());
