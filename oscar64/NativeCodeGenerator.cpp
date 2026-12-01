@@ -54648,7 +54648,7 @@ bool NativeCodeBasicBlock::OptimizeXYSimpleLoop(void)
 						i++;
 					if (i < sz && i >= 3 && mIns[i].mType == ASMIT_TAX && mIns[i - 3].mType == ASMIT_TYA && mIns[i - 2].mType == ASMIT_CLC && mIns[i - 1].mType == ASMIT_ADC)
 					{
-						int j = i + 4;
+						int j = i + 1;
 						while (j < sz && !mIns[j].ChangesXReg())
 							j++;
 						if (j == sz)
