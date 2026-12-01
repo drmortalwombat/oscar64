@@ -1313,7 +1313,7 @@ ConstexprInterpreter::Value ConstexprInterpreter::EvalTypeCast(Expression* exp, 
 
 	if (type->mType == DT_TYPE_FLOAT)
 		v.PutFloat(vl.GetFloat());
-	else if (type->IsIntegerType())
+	else if (type->IsIntegerType() || (type->mType == DT_TYPE_POINTER && vl.mDecType->IsIntegerType()))
 		v.PutInt(vl.GetInt());
 
 	return v;
