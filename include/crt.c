@@ -18,12 +18,13 @@
 #define	regs		__regs
 
 
-void StackStart, StackEnd, BSSStart, BSSEnd, CodeStart, CodeEnd, ZeroStart, ZeroEnd;
+void StackStart, StackEnd, BSSStart, BSSEnd, CodeStart, CodeEnd, ZeroStart, ZeroEnd, BytecodeStart;
 
 #pragma section(code, 0x0000, CodeStart, CodeEnd)
 #pragma section(stack, 0x0000, StackStart, StackEnd)
 #pragma section(bss, 0x0000, BSSStart, BSSEnd)
 #pragma section(zeropage, 0x0000, ZeroStart, ZeroEnd)
+#pragma section(bytecode, 0x0000, BytecodeStart)
 
 char spentry = 0;
 
@@ -327,7 +328,7 @@ exec:
 		sta	.execjmp + 1
 		iny		
 .execjmp:
-		jmp 	(0x0900)
+		jmp 	(BytecodeStart)
 .zexec:
 		tya	
 		ldy #0
