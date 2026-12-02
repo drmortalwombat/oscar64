@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"print"
+#define CHECK_FUNC			"enemies_iterate"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -16384,7 +16384,7 @@ bool NativeCodeBasicBlock::RemoveUnusedResultInstructions(void)
 	{
 		mVisited = true;
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		NumberSet		requiredRegs(mExitRequiredRegs);
 		int i;
@@ -16418,7 +16418,7 @@ bool NativeCodeBasicBlock::RemoveUnusedResultInstructions(void)
 			}
 		}
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (mTrueJump)
 		{
@@ -38585,7 +38585,7 @@ void NativeCodeBasicBlock::PropagateZPAbsolute(const NativeRegisterDataSet& data
 	{
 		mDataSet = data;
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (mLoopHead)
 		{
@@ -48568,7 +48568,7 @@ bool NativeCodeBasicBlock::CrossBlockShiftForwarding(const ValueReuseDataSet& da
 	{
 		mNReuseDataSet = data;
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (mLoopHead)
 		{
@@ -48651,7 +48651,7 @@ bool NativeCodeBasicBlock::OffsetValueForwarding(const ValueNumberingDataSet& da
 	{
 		mNNumDataSet = data;
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (mLoopHead)
 		{
@@ -49304,7 +49304,7 @@ bool NativeCodeBasicBlock::BitFieldForwarding(const NativeRegisterDataSet& data)
 	{
 		mNDataSet = data;
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (mLoopHead)
 		{
@@ -49709,7 +49709,7 @@ bool NativeCodeBasicBlock::BitFieldForwarding(const NativeRegisterDataSet& data)
 			}
 		}
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		if (this->mTrueJump && this->mTrueJump->BitFieldForwarding(mNDataSet))
 			changed = true;
@@ -49850,7 +49850,7 @@ bool NativeCodeBasicBlock::ValueForwarding(NativeCodeProcedure* proc, const Nati
 
 	if (!mVisited)
 	{
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		mNDataSet = data;
 
@@ -50724,7 +50724,7 @@ bool NativeCodeBasicBlock::ValueForwarding(NativeCodeProcedure* proc, const Nati
 			}
 		}
 #endif
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 
 		if (!final && !immrop)
@@ -58505,13 +58505,16 @@ bool NativeCodeBasicBlock::CollectGenericLoop(ExpandingArray<NativeCodeBasicBloc
 				(block->mTrueJump && (block->mTrueJump->mPatched || block->mTrueJump == this) ||
 					block->mFalseJump && (block->mFalseJump->mPatched || block->mFalseJump == this)))
 			{
-				lblocks.Push(block);
 				block->mPatched = true;
 				changed = true;
 			}
 		}
 
 	} while (changed);
+
+	for (int i = 0; i < rblocks.Size(); i++)
+		if (rblocks[i]->mPatched)
+			lblocks.Push(rblocks[i]);
 
 	return lblocks.Size() > 0;
 }
@@ -72550,7 +72553,7 @@ bool NativeCodeBasicBlock::PeepHoleOptimizerExits(int pass)
 	if (mFalseJump)
 		mFalseJump->CheckLive();
 
-	assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+	assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 	return changed;
 }
@@ -72562,7 +72565,7 @@ bool NativeCodeBasicBlock::PeepHoleOptimizer(int pass)
 		assert(mBranch != ASMIT_JMP || mFalseJump == nullptr);
 		assert(mIns.Size() == 0 || mIns[0].mType != ASMIT_INV);
 
-		assert(mIndex == 1000 || mNumEntries == mEntryBlocks.Size());
+		assert(mIndex == 10000 || mNumEntries == mEntryBlocks.Size());
 
 		bool	changed = RemoveNops();
 
@@ -73493,7 +73496,7 @@ NativeCodeBasicBlock::~NativeCodeBasicBlock(void)
 NativeCodeProcedure::NativeCodeProcedure(NativeCodeGenerator* generator)
 	: mGenerator(generator), mSimpleInline(false), mAssembled(false), mAsmInline(false)
 {
-	mTempBlocks = 1000;
+	mTempBlocks = 10000;
 }
 
 NativeCodeProcedure::~NativeCodeProcedure(void)
