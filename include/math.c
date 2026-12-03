@@ -135,6 +135,7 @@ float exp(float f)
 	return s * xf;
 }
 
+#if 0
 static const float	log_poly[] = {
 	1.41160635,
 	-6.58255755,
@@ -143,26 +144,44 @@ static const float	log_poly[] = {
 	10.1628473,
 	-3.79805942	
 };
+#else
+static const float	log_poly[] = {
+	1.41742212,
+	-6.60159749,
+	12.9648987,
+	-14.1491708,
+	10.1669281,
+	-3.79847825				
+};
+#endif
 
-float log(float f)
+float log2(float f)
 {
 	if (f <= 0)
 		return -INF;	
 
 	unsigned long uf = castf2u(f);
-	int ex = (int)(uf >> 23) - 0x7e;
-	float g = castu2f(uf & 0x007ffffful | 0x3f000000ul);
+	float	fex = (int)(uf >> 23) - 0x7e;
 
-	float	fex = ex;
+	uf &= 0x007ffffful;
+	if (uf)
+	{
+		float g = castu2f(uf & 0x007ffffful | 0x3f000000ul);
+		float s = poly_mul(log_poly, g);
+		return fex + s;
+	}
+	else
+		return fex - 1;
+}
 
-	float s = poly_mul(log_poly, g);
-
-	return (fex + s) * 0.6931471806;
+float log(float f)
+{
+	return log2(f) * 0.6931471806;
 }
 
 float log10(float f)
 {
-	return log(f) * 0.4342944819;
+	return log2(f) * 0.3010299957;
 }
 
 float pow(float p, float q)
@@ -185,6 +204,53 @@ float sqrt(float f)
 		return 0.0;
 	else
 		return -INF;
+}
+
+
+int log2i(float f)
+{
+	unsigned long uf = castf2u(f);
+	return (int)(uf >> 23) - 0x7e;
+}
+
+__striped const float tpow10a[4] = {1.0e0, 1.0e1, 1.0e2, 1.0e3};
+__striped const float tpow10b[4] = {1.0e4, 1.0e8, 1.0e16, 1.0e32};
+
+float pow10i(signed char k)
+{
+	bool	sign = false;
+	if (k < 0)
+	{
+		k = -k;
+		sign = true;
+	}
+
+	float f = tpow10a[k & 3];
+	k >>= 2;
+	char i = 0;
+	while (k > 0)
+	{
+		if (k & 1)
+			f *= tpow10b[i];
+		i++;
+		k >>= 1;
+	}
+
+	if (sign)
+		return 1.0 / f;
+	else
+		return f;
+}
+
+signed char log10i(float f)
+{
+	unsigned long uf = castf2u(f);
+	int fi = (int)(uf >> 23) - 0x7e;
+	fi = (fi * 77 + 32) >> 8;
+	if (f < pow10i(fi))
+		return fi - 1;
+	else
+		return fi;
 }
 
 

@@ -21,10 +21,15 @@ float atan2(float p, float q);
 
 float exp(float f);
 float log(float f);
+float log2(float f);
 float log10(float f);
 
 float pow(float p, float q);
 float sqrt(float f);
+
+float pow10i(signed char k);
+int log2i(float f);
+signed char log10i(float f);
 
 bool isinf(float f);
 bool isfinite(float f);
