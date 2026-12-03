@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"enemies_iterate"
+#define CHECK_FUNC			"main"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -17643,6 +17643,8 @@ bool NativeCodeBasicBlock::CollectZeroPageSet(ZeroPageSet& locals, ZeroPageSet& 
 			case ASMIM_ABSOLUTE:
 				if (mIns[i].mType == ASMIT_JSR)
 				{
+					LinkerObject* lo = mIns[i].mLinkerObject;
+
 					if (mIns[i].mFlags & NCIF_RUNTIME)
 					{
 						if (mIns[i].mFlags & NCIF_FEXEC)
@@ -17650,7 +17652,7 @@ bool NativeCodeBasicBlock::CollectZeroPageSet(ZeroPageSet& locals, ZeroPageSet& 
 							if (!ignorefcall)
 								return false;
 						}
-						else
+						else if (!lo || !(lo->mFlags & LOBJF_ZEROPAGESET))
 						{
 							for (int j = 0; j < 4; j++)
 							{
@@ -17660,10 +17662,8 @@ bool NativeCodeBasicBlock::CollectZeroPageSet(ZeroPageSet& locals, ZeroPageSet& 
 						}
 					}
 
-					if (mIns[i].mLinkerObject)
+					if (lo)
 					{
-						LinkerObject* lo = mIns[i].mLinkerObject;
-
 						if (lo->mFlags & LOBJF_ZEROPAGESET)
 						{
 							global |= lo->mZeroPageSet;
@@ -17682,17 +17682,25 @@ bool NativeCodeBasicBlock::CollectZeroPageSet(ZeroPageSet& locals, ZeroPageSet& 
 				}
 				break;
 			case ASMIM_ZERO_PAGE_X:
-				if (mIns[i].ChangesAddress())
+				if (mIns[i].mType == ASMIT_STA)
 				{
-					if (i > 1 && i + 2 < mIns.Size())
+					int j1 = i - 1;
+					while (j1 >= 0 && mIns[j1].mType != ASMIT_LDX)
+						j1--;
+					int j2 = i + 1;
+					while (j2 < mIns.Size() && (mIns[j2].mType != ASMIT_INX && mIns[j2].mType != ASMIT_DEX))
+						j2++;
+
+					if (j1 >= 0 && j2 + 1 < mIns.Size() && mIns[j1].mMode == ASMIM_IMMEDIATE)
 					{
-						if (mIns[i - 2].mType == ASMIT_LDX && mIns[i - 2].mMode == ASMIM_IMMEDIATE &&
-							mIns[i - 1].mType == ASMIT_LDA &&
-							mIns[i + 0].mType == ASMIT_STA &&
-							mIns[i + 1].mType == ASMIT_DEX &&
-							mIns[i + 2].mType == ASMIT_BPL)
+						if (mIns[j2].mType == ASMIT_INX && mIns[j2 + 1].mType == ASMIT_BNE)
 						{
-							for (int j = 0; j < mIns[i - 2].mAddress; j++)
+							for (int j = mIns[j1].mAddress; j < 256; j++)
+								locals += (mIns[i].mAddress + j) & 255;
+						}
+						else if (mIns[j2].mType == ASMIT_DEX && mIns[j2 + 1].mType == ASMIT_BPL)
+						{
+							for (int j = 0; j <= mIns[j1].mAddress; j++)
 								locals += mIns[i].mAddress + j;
 						}
 					}
@@ -17733,6 +17741,8 @@ void NativeCodeBasicBlock::CollectZeroPageUsage(NumberSet& used, NumberSet &modi
 			case ASMIM_ABSOLUTE:
 				if (mIns[i].mType == ASMIT_JSR)
 				{
+					LinkerObject* lo = mIns[i].mLinkerObject;
+
 					if (mIns[i].mFlags & NCIF_RUNTIME)
 					{
 						for (int j = 0; j < 4; j++)
@@ -17752,24 +17762,19 @@ void NativeCodeBasicBlock::CollectZeroPageUsage(NumberSet& used, NumberSet &modi
 						}
 					}
 
-					if (mIns[i].mLinkerObject)
+					if (lo)
 					{
-						LinkerObject* lo = mIns[i].mLinkerObject;
-
 						for (int i = 0; i < lo->mNumTemporaries; i++)
 						{
 							for (int j = 0; j < lo->mTempSizes[i]; j++)
 								used += lo->mTemporaries[i] + j;
 						}
 
-						if (lo->mProc)
+						if (!(mIns[i].mFlags & NCIF_FEXEC) && (lo->mFlags & LOBJF_ZEROPAGESET))
 						{
-							if (!(mIns[i].mFlags & NCIF_FEXEC) && (lo->mFlags & LOBJF_ZEROPAGESET))
-							{
-								for (int i = 0; i < 256; i++)
-									if (lo->mZeroPageSet[i])
-										modified += i;
-							}
+							for (int i = 0; i < 256; i++)
+								if (lo->mZeroPageSet[i])
+									modified += i;
 						}
 					}
 				}
@@ -73934,7 +73939,7 @@ void NativeCodeProcedure::Compile(InterCodeProcedure* proc)
 		bool		yreg = false, xreg = false;
 		ZeroPageSet	zpLocal, zpGlobal;
 		ResetVisited();
-		if (mEntryBlock->CollectZeroPageSet(zpLocal, zpGlobal, yreg, xreg, true))
+		if (mEntryBlock->CollectZeroPageSet(zpLocal, zpGlobal, xreg, yreg, true))
 			zpLocal |= zpGlobal;
 		else
 			mInterProc->mErrors->Error(mLocation, ERRR_INTERRUPT_TO_COMPLEX, "No recursive functions in interrupt");

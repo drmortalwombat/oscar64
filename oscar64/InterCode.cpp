@@ -14780,408 +14780,412 @@ bool InterCodeBasicBlock::SimplifyIntegerNumeric(const GrowingInstructionPtrArra
 			{
 			case IC_BINARY_OPERATOR:
 			{
-				switch (ins->mOperator)
+				if (IsIntegerType(ins->mDst.mType))
 				{
-				case IA_SHL:
-#if 1
-					if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mDst.mType == IT_INT16)
+					switch (ins->mOperator)
 					{
-						InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
-						if (pins->mCode == IC_CONVERSION_OPERATOR && pins->mOperator == IA_EXT8TO16U && pins->mSrc[0].IsUByte() && pins->mSrc[0].mTemp >= 0 && ltvalue[pins->mSrc[0].mTemp])
+					case IA_SHL:
+#if 1
+						if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mDst.mType == IT_INT16)
 						{
-							InterInstruction* ains = ltvalue[pins->mSrc[0].mTemp];
+							InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
+							if (pins->mCode == IC_CONVERSION_OPERATOR && pins->mOperator == IA_EXT8TO16U && pins->mSrc[0].IsUByte() && pins->mSrc[0].mTemp >= 0 && ltvalue[pins->mSrc[0].mTemp])
+							{
+								InterInstruction* ains = ltvalue[pins->mSrc[0].mTemp];
 
-							if (ains->mCode == IC_BINARY_OPERATOR && (ains->mOperator == IA_ADDU || ains->mOperator == IA_ADDS || ains->mOperator == IA_SUBU || ains->mOperator == IA_SUBS) && ains->mSrc[0].mTemp < 0 && ains->mDst.IsUByte())
+								if (ains->mCode == IC_BINARY_OPERATOR && (ains->mOperator == IA_ADDU || ains->mOperator == IA_ADDS || ains->mOperator == IA_SUBU || ains->mOperator == IA_SUBS) && ains->mSrc[0].mTemp < 0 && ains->mDst.IsUByte())
+								{
+									if (spareTemps + 2 >= ltvalue.Size())
+										return true;
+
+									InterInstruction* cins = new InterInstruction(ins->mLocation, IC_CONVERSION_OPERATOR);
+									cins->mOperator = IA_EXT8TO16U;
+									cins->mSrc[0] = ains->mSrc[1];
+									cins->mDst.mTemp = spareTemps++;
+									cins->mDst.mType = IT_INT16;
+									cins->mDst.mRange = ains->mSrc[1].mRange;
+									cins->mDst.mRange.LimitMin(0);
+									mInstructions.Insert(i, cins);
+
+									InterInstruction* nins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
+									nins->mOperator = IA_SHL;
+									nins->mSrc[0] = ins->mSrc[0];
+									nins->mSrc[1] = cins->mDst;
+									nins->mDst.mTemp = spareTemps++;
+									nins->mDst.mType = IT_INT16;
+									if (cins->mDst.mRange.mMinState == IntegerValueRange::S_BOUND)
+									{
+										nins->mDst.mRange.mMinState = IntegerValueRange::S_BOUND;
+										nins->mDst.mRange.mMinValue = cins->mDst.mRange.mMinValue << nins->mSrc[0].mIntConst;
+									}
+									if (cins->mDst.mRange.mMaxState == IntegerValueRange::S_BOUND)
+									{
+										nins->mDst.mRange.mMaxState = IntegerValueRange::S_BOUND;
+										nins->mDst.mRange.mMaxValue = cins->mDst.mRange.mMaxValue << nins->mSrc[0].mIntConst;
+									}
+									mInstructions.Insert(i + 1, nins);
+
+									ins->mOperator = ains->mOperator;
+									ins->mSrc[0] = ains->mSrc[0];
+									ins->mSrc[0].mIntConst <<= nins->mSrc[0].mIntConst;
+									ins->mSrc[0].mType = IT_INT16;
+									ins->mSrc[1] = nins->mDst;
+
+									changed = true;
+									break;
+								}
+							}
+						}
+#endif
+#if 1
+						if (ins->mSrc[1].mTemp < 0 && ins->mSrc[0].mTemp >= 0 && ltvalue[ins->mSrc[0].mTemp] && ins->mDst.mType == IT_INT16)
+						{
+							InterInstruction* pins = ltvalue[ins->mSrc[0].mTemp];
+							if (pins->mCode == IC_CONVERSION_OPERATOR && pins->mOperator == IA_EXT8TO16U && pins->mSrc[0].IsUByte() && pins->mSrc[0].mRange.mMaxValue < 16 && pins->mSrc[0].mTemp >= 0 && ltvalue[pins->mSrc[0].mTemp])
+							{
+								InterInstruction* ains = ltvalue[pins->mSrc[0].mTemp];
+
+								if (ains->mCode == IC_BINARY_OPERATOR && (ains->mOperator == IA_ADDU || ains->mOperator == IA_ADDS) && ains->mSrc[0].mTemp < 0 && ains->mSrc[1].IsUByte())
+								{
+									ins->mSrc[0] = ains->mSrc[1];
+									ins->mSrc[1].mIntConst <<= ains->mSrc[0].mIntConst;
+
+									changed = true;
+									break;
+								}
+							}
+						}
+#endif
+						break;
+#if 1
+					case IA_ADDS:
+					case IA_ADDU:
+						if (ins->mSrc[1].mTemp < 0 && ins->mSrc[0].mTemp >= 0 && ltvalue[ins->mSrc[0].mTemp] && ins->mSrc[0].mFinal)
+						{
+							InterInstruction* pins = ltvalue[ins->mSrc[0].mTemp];
+
+							if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
+							{
+								if (pins->mSrc[0].mTemp < 0)
+								{
+									ins->mSrc[0].Forward(pins->mSrc[1]);
+									pins->mSrc[1].mFinal = false;
+									ins->mSrc[1].mIntConst += pins->mSrc[0].mIntConst;
+									changed = true;
+								}
+								else if (pins->mSrc[1].mTemp < 0)
+								{
+									ins->mSrc[0].Forward(pins->mSrc[0]);
+									pins->mSrc[0].mFinal = false;
+									ins->mSrc[1].mIntConst += pins->mSrc[1].mIntConst;
+									changed = true;
+								}
+							}
+						}
+						else if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mSrc[1].mFinal)
+						{
+							InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
+
+							if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
+							{
+								if (pins->mSrc[0].mTemp < 0)
+								{
+									ins->mSrc[1].Forward(pins->mSrc[1]);
+									pins->mSrc[1].mFinal = false;
+									ins->mSrc[0].mIntConst += pins->mSrc[0].mIntConst;
+									changed = true;
+								}
+								else if (pins->mSrc[1].mTemp < 0)
+								{
+									ins->mSrc[1].Forward(pins->mSrc[0]);
+									pins->mSrc[0].mFinal = false;
+									ins->mSrc[0].mIntConst += pins->mSrc[1].mIntConst;
+									changed = true;
+								}
+							}
+						}
+						else if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 &&
+							ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
+							ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
+						{
+							InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
+							if (ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_SUBU || ai0->mOperator == IA_SUBS) && ai0->mSrc[0].mTemp < 0 && ai0->mSrc[1].mFinal &&
+								ai1->mCode == IC_BINARY_OPERATOR && (ai1->mOperator == IA_SUBU || ai1->mOperator == IA_SUBS) && ai1->mSrc[0].mTemp < 0 && ai1->mSrc[1].mFinal)
 							{
 								if (spareTemps + 2 >= ltvalue.Size())
 									return true;
 
-								InterInstruction* cins = new InterInstruction(ins->mLocation, IC_CONVERSION_OPERATOR);
-								cins->mOperator = IA_EXT8TO16U;
-								cins->mSrc[0] = ains->mSrc[1];
-								cins->mDst.mTemp = spareTemps++;
-								cins->mDst.mType = IT_INT16;
-								cins->mDst.mRange = ains->mSrc[1].mRange;
-								cins->mDst.mRange.LimitMin(0);
-								mInstructions.Insert(i, cins);
+								InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
+								sins->mOperator = IA_SUBS;
+								sins->mDst = ins->mDst;
+								sins->mSrc[1].mType = IT_INT16;
+								sins->mSrc[1].mTemp = spareTemps++;
+								sins->mSrc[1].mFinal = true;
+								sins->mSrc[0] = ai0->mSrc[0];
+								sins->mSrc[0].mIntConst += ai1->mSrc[0].mIntConst;
+								sins->mSrc[0].mRange.AddConstValue(IT_INT16, -ai1->mSrc[0].mIntConst);
+								mInstructions.Insert(i + 1, sins);
 
-								InterInstruction* nins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
-								nins->mOperator = IA_SHL;
-								nins->mSrc[0] = ins->mSrc[0];
-								nins->mSrc[1] = cins->mDst;
-								nins->mDst.mTemp = spareTemps++;
-								nins->mDst.mType = IT_INT16;
-								if (cins->mDst.mRange.mMinState == IntegerValueRange::S_BOUND)
-								{
-									nins->mDst.mRange.mMinState = IntegerValueRange::S_BOUND;
-									nins->mDst.mRange.mMinValue = cins->mDst.mRange.mMinValue << nins->mSrc[0].mIntConst;
-								}
-								if (cins->mDst.mRange.mMaxState == IntegerValueRange::S_BOUND)
-								{
-									nins->mDst.mRange.mMaxState = IntegerValueRange::S_BOUND;
-									nins->mDst.mRange.mMaxValue = cins->mDst.mRange.mMaxValue << nins->mSrc[0].mIntConst;
-								}
-								mInstructions.Insert(i + 1, nins);
+								ins->mDst = sins->mSrc[1];
 
-								ins->mOperator = ains->mOperator;
-								ins->mSrc[0] = ains->mSrc[0];
-								ins->mSrc[0].mIntConst <<= nins->mSrc[0].mIntConst;
-								ins->mSrc[0].mType = IT_INT16;
-								ins->mSrc[1] = nins->mDst;
-
-								changed = true;
-								break;
-							}
-						}
-					}
-#endif
-#if 1
-					if (ins->mSrc[1].mTemp < 0 && ins->mSrc[0].mTemp >= 0 && ltvalue[ins->mSrc[0].mTemp] && ins->mDst.mType == IT_INT16)
-					{
-						InterInstruction* pins = ltvalue[ins->mSrc[0].mTemp];
-						if (pins->mCode == IC_CONVERSION_OPERATOR && pins->mOperator == IA_EXT8TO16U && pins->mSrc[0].IsUByte() && pins->mSrc[0].mRange.mMaxValue < 16 && pins->mSrc[0].mTemp >= 0 && ltvalue[pins->mSrc[0].mTemp])
-						{
-							InterInstruction* ains = ltvalue[pins->mSrc[0].mTemp];
-
-							if (ains->mCode == IC_BINARY_OPERATOR && (ains->mOperator == IA_ADDU || ains->mOperator == IA_ADDS) && ains->mSrc[0].mTemp < 0 && ains->mSrc[1].IsUByte())
-							{
-								ins->mSrc[0] = ains->mSrc[1];
-								ins->mSrc[1].mIntConst <<= ains->mSrc[0].mIntConst;
-
-								changed = true;
-								break;
-							}
-						}
-					}
-#endif
-					break;
-#if 1
-				case IA_ADDS:
-				case IA_ADDU:
-					if (ins->mSrc[1].mTemp < 0 && ins->mSrc[0].mTemp >= 0 && ltvalue[ins->mSrc[0].mTemp] && ins->mSrc[0].mFinal)
-					{
-						InterInstruction* pins = ltvalue[ins->mSrc[0].mTemp];
-
-						if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
-						{
-							if (pins->mSrc[0].mTemp < 0)
-							{
-								ins->mSrc[0].Forward(pins->mSrc[1]);
-								pins->mSrc[1].mFinal = false;
-								ins->mSrc[1].mIntConst += pins->mSrc[0].mIntConst;
-								changed = true;
-							}
-							else if (pins->mSrc[1].mTemp < 0)
-							{
-								ins->mSrc[0].Forward(pins->mSrc[0]);
-								pins->mSrc[0].mFinal = false;
-								ins->mSrc[1].mIntConst += pins->mSrc[1].mIntConst;
-								changed = true;
-							}
-						}
-					}
-					else if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mSrc[1].mFinal)
-					{
-						InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
-
-						if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
-						{
-							if (pins->mSrc[0].mTemp < 0)
-							{
-								ins->mSrc[1].Forward(pins->mSrc[1]);
-								pins->mSrc[1].mFinal = false;
-								ins->mSrc[0].mIntConst += pins->mSrc[0].mIntConst;
-								changed = true;
-							}
-							else if (pins->mSrc[1].mTemp < 0)
-							{
-								ins->mSrc[1].Forward(pins->mSrc[0]);
-								pins->mSrc[0].mFinal = false;
-								ins->mSrc[0].mIntConst += pins->mSrc[1].mIntConst;
-								changed = true;
-							}
-						}
-					}
-					else if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 && 
-						ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
-						ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
-					{
-						InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
-						if (ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_SUBU || ai0->mOperator == IA_SUBS) && ai0->mSrc[0].mTemp < 0 && ai0->mSrc[1].mFinal &&
-							ai1->mCode == IC_BINARY_OPERATOR && (ai1->mOperator == IA_SUBU || ai1->mOperator == IA_SUBS) && ai1->mSrc[0].mTemp < 0 && ai1->mSrc[1].mFinal)
-						{
-							if (spareTemps + 2 >= ltvalue.Size())
-								return true;
-
-							InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
-							sins->mOperator = IA_SUBS;
-							sins->mDst = ins->mDst;
-							sins->mSrc[1].mType = IT_INT16;
-							sins->mSrc[1].mTemp = spareTemps++;
-							sins->mSrc[1].mFinal = true;
-							sins->mSrc[0] = ai0->mSrc[0];
-							sins->mSrc[0].mIntConst += ai1->mSrc[0].mIntConst;
-							sins->mSrc[0].mRange.AddConstValue(IT_INT16, -ai1->mSrc[0].mIntConst);
-							mInstructions.Insert(i + 1, sins);
-
-							ins->mDst = sins->mSrc[1];
-
-							ai0->mCode = IC_LOAD_TEMPORARY;
-							ai0->mSrc[0] = ai0->mSrc[1];
-							ai0->mDst.mRange = ai0->mSrc[0].mRange;
-							ai0->mNumOperands = 1;
-
-							ai1->mCode = IC_LOAD_TEMPORARY;
-							ai1->mSrc[0] = ai1->mSrc[1];
-							ai1->mDst.mRange = ai1->mSrc[0].mRange;
-							ai1->mNumOperands = 1;
-
-							ins->mSrc[0].mRange = ai0->mDst.mRange;
-							ins->mSrc[1].mRange = ai1->mDst.mRange;
-
-							changed = true;
-						}
-						else if (
-							ai0->mCode == IC_BINARY_OPERATOR && ai0->mOperator == IA_SHL && ai0->mSrc[0].mTemp < 0 &&
-							ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == IA_SHL && ai1->mSrc[0].mTemp < 0)
-						{
-							if (spareTemps + 2 >= ltvalue.Size())
-								return true;
-
-							InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
-							sins->mOperator = IA_SHL;
-							sins->mSrc[1] = ins->mDst;
-							sins->mSrc[1].mTemp = spareTemps++;
-							sins->mSrc[1].mFinal = true;
-							sins->mDst = ins->mDst;
-							ins->mDst = sins->mSrc[1];
-							sins->mSrc[0].mType = sins->mSrc[1].mType;
-							sins->mSrc[0].mTemp = -1;
-							sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
-							ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai0->mSrc[0].mIntConst == 0)
-							{
 								ai0->mCode = IC_LOAD_TEMPORARY;
 								ai0->mSrc[0] = ai0->mSrc[1];
 								ai0->mDst.mRange = ai0->mSrc[0].mRange;
 								ai0->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai0->mSrc[1].mRange.IsBound())
-									ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue << ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue << ai0->mSrc[0].mIntConst);
-							}
-							ins->mSrc[0].mRange = ai0->mDst.mRange;
 
-							ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai1->mSrc[0].mIntConst == 0)
-							{
 								ai1->mCode = IC_LOAD_TEMPORARY;
 								ai1->mSrc[0] = ai1->mSrc[1];
 								ai1->mDst.mRange = ai1->mSrc[0].mRange;
 								ai1->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai1->mSrc[1].mRange.IsBound())
-									ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue << ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue << ai1->mSrc[0].mIntConst);
-							}
-							ins->mSrc[1].mRange = ai1->mDst.mRange;
-							ins->mDst.mRange.Reset();
-							sins->mSrc[1].mRange.Reset();
 
-							mInstructions.Insert(i + 1, sins);
+								ins->mSrc[0].mRange = ai0->mDst.mRange;
+								ins->mSrc[1].mRange = ai1->mDst.mRange;
 
-							changed = true;
-						}
-					}
-
-
-					break;
-#endif
-#if 1
-				case IA_SUBU:
-				case IA_SUBS:
-					if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mSrc[1].mFinal)
-					{
-						InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
-
-						if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
-						{
-							if (pins->mSrc[0].mTemp < 0)
-							{
-								ins->mOperator = pins->mOperator;
-								ins->mSrc[1].Forward(pins->mSrc[1]);
-								pins->mSrc[1].mFinal = false;
-								ins->mSrc[0].mIntConst = pins->mSrc[0].mIntConst - ins->mSrc[0].mIntConst;
 								changed = true;
 							}
-							else if (pins->mSrc[1].mTemp < 0)
+							else if (
+								ai0->mCode == IC_BINARY_OPERATOR && ai0->mOperator == IA_SHL && ai0->mSrc[0].mTemp < 0 &&
+								ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == IA_SHL && ai1->mSrc[0].mTemp < 0 &&
+								IsOnlyConsumerOf(i, ai0->mDst.mTemp) && IsOnlyConsumerOf(i, ai1->mDst.mTemp))
 							{
-								ins->mOperator = pins->mOperator;
-								ins->mSrc[1].Forward(pins->mSrc[0]);
-								pins->mSrc[0].mFinal = false;
-								ins->mSrc[0].mIntConst = pins->mSrc[1].mIntConst - ins->mSrc[0].mIntConst;
-								changed = true;
-							}
-						}
-					}
-					else if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 &&
-						ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
-						ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
-					{
-						InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
-						if (
-							ai0->mCode == IC_BINARY_OPERATOR && ai0->mOperator == IA_SHL && ai0->mSrc[0].mTemp < 0 &&
-							ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == IA_SHL && ai1->mSrc[0].mTemp < 0 &&
-							IsOnlyConsumerOf(i, ai0->mDst.mTemp) && IsOnlyConsumerOf(i, ai1->mDst.mTemp))
-						{
-							if (spareTemps + 2 >= ltvalue.Size())
-								return true;
+								if (spareTemps + 2 >= ltvalue.Size())
+									return true;
 
-							InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
-							sins->mOperator = IA_SHL;
-							sins->mSrc[1] = ins->mDst;
-							sins->mSrc[1].mTemp = spareTemps++;
-							sins->mSrc[1].mFinal = true;
-							sins->mDst = ins->mDst;
-							ins->mDst = sins->mSrc[1];
-							sins->mSrc[0].mType = sins->mSrc[1].mType;
-							sins->mSrc[0].mTemp = -1;
-							sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
-							ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai0->mSrc[0].mIntConst == 0)
-							{
-								ai0->mCode = IC_LOAD_TEMPORARY;
-								ai0->mSrc[0] = ai0->mSrc[1];
-								ai0->mDst.mRange = ai0->mSrc[0].mRange;
-								ai0->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai0->mSrc[1].mRange.IsBound())
-									ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue << ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue << ai0->mSrc[0].mIntConst);
-							}
-							ins->mSrc[0].mRange = ai0->mDst.mRange;
-
-							ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai1->mSrc[0].mIntConst == 0)
-							{
-								ai1->mCode = IC_LOAD_TEMPORARY;
-								ai1->mSrc[0] = ai1->mSrc[1];
-								ai1->mDst.mRange = ai1->mSrc[0].mRange;
-								ai1->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai1->mSrc[1].mRange.IsBound())
-									ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue << ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue << ai1->mSrc[0].mIntConst);
-							}
-							ins->mSrc[1].mRange = ai1->mDst.mRange;
-							ins->mDst.mRange.Reset();
-							sins->mSrc[1].mRange.Reset();
-
-							mInstructions.Insert(i + 1, sins);
-
-							changed = true;
-						}
-						else if (
-							ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_ADDS || ai0->mOperator == IA_ADDU) &&
-							ai1->mCode == IC_BINARY_OPERATOR && ai0->mOperator == ai1->mOperator)
-						{
-							if (ai0->mSrc[0].mTemp >= 0 && ai1->mSrc[0].mTemp == ai0->mSrc[0].mTemp)
-							{
-								ins->mSrc[0] = ai0->mSrc[1];
-								ins->mSrc[1] = ai1->mSrc[1];
-								changed = true;
-							}
-						}
-					}
-
-					break;
-
-				case IA_AND:
-				case IA_OR:
-				case IA_XOR:
-					if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 &&
-						ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
-						ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
-					{
-						InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
-						if (
-							ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_SHL || ai0->mOperator == IA_SHR) && ai0->mSrc[0].mTemp < 0 &&
-							ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == ai0->mOperator && ai1->mSrc[0].mTemp < 0 &&
-							IsOnlyConsumerOf(i, ai0->mDst.mTemp) && IsOnlyConsumerOf(i, ai1->mDst.mTemp))
-						{
-							if (spareTemps + 2 >= ltvalue.Size())
-								return true;
-
-							InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
-							sins->mOperator = ai0->mOperator;
-							sins->mSrc[1] = ins->mDst;
-							sins->mSrc[1].mTemp = spareTemps++;
-							sins->mSrc[1].mFinal = true;
-							sins->mDst = ins->mDst;
-							ins->mDst = sins->mSrc[1];
-							sins->mSrc[0].mType = sins->mSrc[1].mType;
-							sins->mSrc[0].mTemp = -1;
-							sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
-							ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai0->mSrc[0].mIntConst == 0)
-							{
-								ai0->mCode = IC_LOAD_TEMPORARY;
-								ai0->mSrc[0] = ai0->mSrc[1];
-								ai0->mDst.mRange = ai0->mSrc[0].mRange;
-								ai0->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai0->mSrc[1].mRange.IsBound())
+								InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
+								sins->mOperator = IA_SHL;
+								sins->mSrc[1] = ins->mDst;
+								sins->mSrc[1].mTemp = spareTemps++;
+								sins->mSrc[1].mFinal = true;
+								sins->mDst = ins->mDst;
+								ins->mDst = sins->mSrc[1];
+								sins->mSrc[0].mType = sins->mSrc[1].mType;
+								sins->mSrc[0].mTemp = -1;
+								sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
+								ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai0->mSrc[0].mIntConst == 0)
 								{
-									if (ai0->mOperator == IA_SHL)
+									ai0->mCode = IC_LOAD_TEMPORARY;
+									ai0->mSrc[0] = ai0->mSrc[1];
+									ai0->mDst.mRange = ai0->mSrc[0].mRange;
+									ai0->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai0->mSrc[1].mRange.IsBound())
 										ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue << ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue << ai0->mSrc[0].mIntConst);
-									else
-										ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue >> ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue >> ai0->mSrc[0].mIntConst);
 								}
-							}
-							ins->mSrc[0].mRange = ai0->mDst.mRange;
+								ins->mSrc[0].mRange = ai0->mDst.mRange;
 
-							ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
-							if (ai1->mSrc[0].mIntConst == 0)
-							{
-								ai1->mCode = IC_LOAD_TEMPORARY;
-								ai1->mSrc[0] = ai1->mSrc[1];
-								ai1->mDst.mRange = ai1->mSrc[0].mRange;
-								ai1->mNumOperands = 1;
-							}
-							else
-							{
-								if (ai1->mSrc[1].mRange.IsBound())
+								ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai1->mSrc[0].mIntConst == 0)
 								{
-									if (ai1->mOperator == IA_SHL)
+									ai1->mCode = IC_LOAD_TEMPORARY;
+									ai1->mSrc[0] = ai1->mSrc[1];
+									ai1->mDst.mRange = ai1->mSrc[0].mRange;
+									ai1->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai1->mSrc[1].mRange.IsBound())
 										ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue << ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue << ai1->mSrc[0].mIntConst);
-									else
-										ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue >> ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue >> ai1->mSrc[0].mIntConst);
+								}
+								ins->mSrc[1].mRange = ai1->mDst.mRange;
+								ins->mDst.mRange.Reset();
+								sins->mSrc[1].mRange.Reset();
+
+								mInstructions.Insert(i + 1, sins);
+
+								changed = true;
+							}
+						}
+
+
+						break;
+#endif
+#if 1
+					case IA_SUBU:
+					case IA_SUBS:
+						if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && ins->mSrc[1].mFinal)
+						{
+							InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
+
+							if (pins->mCode == IC_BINARY_OPERATOR && (pins->mOperator == IA_ADDU || pins->mOperator == IA_ADDS))
+							{
+								if (pins->mSrc[0].mTemp < 0)
+								{
+									ins->mOperator = pins->mOperator;
+									ins->mSrc[1].Forward(pins->mSrc[1]);
+									pins->mSrc[1].mFinal = false;
+									ins->mSrc[0].mIntConst = pins->mSrc[0].mIntConst - ins->mSrc[0].mIntConst;
+									changed = true;
+								}
+								else if (pins->mSrc[1].mTemp < 0)
+								{
+									ins->mOperator = pins->mOperator;
+									ins->mSrc[1].Forward(pins->mSrc[0]);
+									pins->mSrc[0].mFinal = false;
+									ins->mSrc[0].mIntConst = pins->mSrc[1].mIntConst - ins->mSrc[0].mIntConst;
+									changed = true;
 								}
 							}
-							ins->mSrc[1].mRange = ai1->mDst.mRange;
-							ins->mDst.mRange.Reset();
-							sins->mSrc[1].mRange.Reset();
-
-							mInstructions.Insert(i + 1, sins);
-
-							changed = true;
 						}
-					}
-					break;
+						else if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 &&
+							ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
+							ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
+						{
+							InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
+							if (
+								ai0->mCode == IC_BINARY_OPERATOR && ai0->mOperator == IA_SHL && ai0->mSrc[0].mTemp < 0 &&
+								ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == IA_SHL && ai1->mSrc[0].mTemp < 0 &&
+								IsOnlyConsumerOf(i, ai0->mDst.mTemp) && IsOnlyConsumerOf(i, ai1->mDst.mTemp))
+							{
+								if (spareTemps + 2 >= ltvalue.Size())
+									return true;
+
+								InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
+								sins->mOperator = IA_SHL;
+								sins->mSrc[1] = ins->mDst;
+								sins->mSrc[1].mTemp = spareTemps++;
+								sins->mSrc[1].mFinal = true;
+								sins->mDst = ins->mDst;
+								ins->mDst = sins->mSrc[1];
+								sins->mSrc[0].mType = sins->mSrc[1].mType;
+								sins->mSrc[0].mTemp = -1;
+								sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
+								ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai0->mSrc[0].mIntConst == 0)
+								{
+									ai0->mCode = IC_LOAD_TEMPORARY;
+									ai0->mSrc[0] = ai0->mSrc[1];
+									ai0->mDst.mRange = ai0->mSrc[0].mRange;
+									ai0->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai0->mSrc[1].mRange.IsBound())
+										ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue << ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue << ai0->mSrc[0].mIntConst);
+								}
+								ins->mSrc[0].mRange = ai0->mDst.mRange;
+
+								ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai1->mSrc[0].mIntConst == 0)
+								{
+									ai1->mCode = IC_LOAD_TEMPORARY;
+									ai1->mSrc[0] = ai1->mSrc[1];
+									ai1->mDst.mRange = ai1->mSrc[0].mRange;
+									ai1->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai1->mSrc[1].mRange.IsBound())
+										ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue << ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue << ai1->mSrc[0].mIntConst);
+								}
+								ins->mSrc[1].mRange = ai1->mDst.mRange;
+								ins->mDst.mRange.Reset();
+								sins->mSrc[1].mRange.Reset();
+
+								mInstructions.Insert(i + 1, sins);
+
+								changed = true;
+							}
+							else if (
+								ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_ADDS || ai0->mOperator == IA_ADDU) &&
+								ai1->mCode == IC_BINARY_OPERATOR && ai0->mOperator == ai1->mOperator)
+							{
+								if (ai0->mSrc[0].mTemp >= 0 && ai1->mSrc[0].mTemp == ai0->mSrc[0].mTemp)
+								{
+									ins->mSrc[0] = ai0->mSrc[1];
+									ins->mSrc[1] = ai1->mSrc[1];
+									changed = true;
+								}
+							}
+						}
+
+						break;
+
+					case IA_AND:
+					case IA_OR:
+					case IA_XOR:
+						if (ins->mSrc[0].mTemp >= 0 && ins->mSrc[1].mTemp >= 0 &&
+							ltvalue[ins->mSrc[0].mTemp] && ltvalue[ins->mSrc[1].mTemp] &&
+							ins->mSrc[0].mFinal && ins->mSrc[1].mFinal)
+						{
+							InterInstruction* ai0 = ltvalue[ins->mSrc[0].mTemp], * ai1 = ltvalue[ins->mSrc[1].mTemp];
+							if (
+								ai0->mCode == IC_BINARY_OPERATOR && (ai0->mOperator == IA_SHL || ai0->mOperator == IA_SHR) && ai0->mSrc[0].mTemp < 0 &&
+								ai1->mCode == IC_BINARY_OPERATOR && ai1->mOperator == ai0->mOperator && ai1->mSrc[0].mTemp < 0 &&
+								IsOnlyConsumerOf(i, ai0->mDst.mTemp) && IsOnlyConsumerOf(i, ai1->mDst.mTemp))
+							{
+								if (spareTemps + 2 >= ltvalue.Size())
+									return true;
+
+								InterInstruction* sins = new InterInstruction(ins->mLocation, IC_BINARY_OPERATOR);
+								sins->mOperator = ai0->mOperator;
+								sins->mSrc[1] = ins->mDst;
+								sins->mSrc[1].mTemp = spareTemps++;
+								sins->mSrc[1].mFinal = true;
+								sins->mDst = ins->mDst;
+								ins->mDst = sins->mSrc[1];
+								sins->mSrc[0].mType = sins->mSrc[1].mType;
+								sins->mSrc[0].mTemp = -1;
+								sins->mSrc[0].mIntConst = int64min(ai0->mSrc[0].mIntConst, ai1->mSrc[0].mIntConst);
+								ai0->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai0->mSrc[0].mIntConst == 0)
+								{
+									ai0->mCode = IC_LOAD_TEMPORARY;
+									ai0->mSrc[0] = ai0->mSrc[1];
+									ai0->mDst.mRange = ai0->mSrc[0].mRange;
+									ai0->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai0->mSrc[1].mRange.IsBound())
+									{
+										if (ai0->mOperator == IA_SHL)
+											ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue << ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue << ai0->mSrc[0].mIntConst);
+										else
+											ai0->mDst.mRange.SetLimit(ai0->mSrc[1].mRange.mMinValue >> ai0->mSrc[0].mIntConst, ai0->mSrc[1].mRange.mMaxValue >> ai0->mSrc[0].mIntConst);
+									}
+								}
+								ins->mSrc[0].mRange = ai0->mDst.mRange;
+
+								ai1->mSrc[0].mIntConst -= sins->mSrc[0].mIntConst;
+								if (ai1->mSrc[0].mIntConst == 0)
+								{
+									ai1->mCode = IC_LOAD_TEMPORARY;
+									ai1->mSrc[0] = ai1->mSrc[1];
+									ai1->mDst.mRange = ai1->mSrc[0].mRange;
+									ai1->mNumOperands = 1;
+								}
+								else
+								{
+									if (ai1->mSrc[1].mRange.IsBound())
+									{
+										if (ai1->mOperator == IA_SHL)
+											ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue << ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue << ai1->mSrc[0].mIntConst);
+										else
+											ai1->mDst.mRange.SetLimit(ai1->mSrc[1].mRange.mMinValue >> ai1->mSrc[0].mIntConst, ai1->mSrc[1].mRange.mMaxValue >> ai1->mSrc[0].mIntConst);
+									}
+								}
+								ins->mSrc[1].mRange = ai1->mDst.mRange;
+								ins->mDst.mRange.Reset();
+								sins->mSrc[1].mRange.Reset();
+
+								mInstructions.Insert(i + 1, sins);
+
+								changed = true;
+							}
+						}
+						break;
 #endif
+					}
 				}
 			}	break;
 
 			case IC_RELATIONAL_OPERATOR:
 				if (ins->mOperator == IA_CMPLS || ins->mOperator == IA_CMPLES || ins->mOperator == IA_CMPGS || ins->mOperator == IA_CMPGES)
 				{
-					if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp])
+					if (ins->mSrc[0].mTemp < 0 && ins->mSrc[1].mTemp >= 0 && ltvalue[ins->mSrc[1].mTemp] && IsIntegerType(ins->mSrc[1].mType))
 					{
 						InterInstruction* pins = ltvalue[ins->mSrc[1].mTemp];
 

@@ -1,5 +1,8 @@
 rem @echo off
 
+@call :test asmsharedparamtest.c
+@if %errorlevel% neq 0 goto :error
+
 @call :test floatdenormtest.c
 @if %errorlevel% neq 0 goto :error
 

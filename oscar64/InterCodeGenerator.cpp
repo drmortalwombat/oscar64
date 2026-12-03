@@ -971,6 +971,9 @@ void InterCodeGenerator::TranslateAssembler(InterCodeModule* mod, Declaration * 
 
 	GrowingArray<Declaration*>		refVars(nullptr);
 
+	ZeroPageSet			zpset;
+	bool				zpvalid = true;
+
 	cexp = exp;
 	while (cexp)
 	{
@@ -1378,10 +1381,36 @@ void InterCodeGenerator::TranslateAssembler(InterCodeModule* mod, Declaration * 
 			offset++;
 			break;
 		}
+		
+		if (cexp->mAsmInsMode == ASMIM_ZERO_PAGE && (aflags & ASMIFLG_CHANGES_MEMORY))
+		{
+			if (aexp && aexp->mType == DT_CONST_INTEGER)
+				zpset += int(aexp->mInteger);
+			else
+				zpvalid = false;
+		}
+		else if (cexp->mAsmInsMode == ASMIM_ABSOLUTE && (cexp->mAsmInsType == ASMIT_JSR || cexp->mAsmInsType == ASMIT_JMP))
+		{
+			if (aexp && aexp->mLinkerObject && (aexp->mLinkerObject->mFlags & LOBJF_ZEROPAGESET))
+			{
+				zpset |= aexp->mLinkerObject->mZeroPageSet;
+			}
+			else
+				zpvalid = false;
+		}
+		else if (cexp->mAsmInsMode == ASMIM_INDIRECT || cexp->mAsmInsType == ASMIT_TXS)
+			zpvalid = false;
 
 		cexp = cexp->mRight;
 	}
 
+#if 1
+	if (zpvalid)
+	{
+		dec->mLinkerObject->mZeroPageSet = zpset;
+		dec->mLinkerObject->mFlags |= LOBJF_ZEROPAGESET;
+	}
+#endif
 	assert(offset == osize);
 }
 
