@@ -14780,6 +14780,9 @@ bool InterCodeBasicBlock::SimplifyIntegerNumeric(const GrowingInstructionPtrArra
 			{
 			case IC_BINARY_OPERATOR:
 			{
+				if (ins->mDst.mType == IT_FLOAT)
+					break;
+
 				switch (ins->mOperator)
 				{
 				case IA_SHL:
@@ -27742,6 +27745,7 @@ bool InterCodeBasicBlock::PeepholeReplaceOptimizationIns(int i, const GrowingVar
 			mInstructions[i + 2]->mSrc[1].mTemp == mInstructions[i + 0]->mDst.mTemp &&
 
 			//						!mInstructions[i + 1]->ReferencesTemp(mInstructions[i + 0]->mDst.mTemp) &&
+			mInstructions[i + 0]->mDst.mType != IT_FLOAT &&
 			(mInstructions[i + 2]->mSrc[0].mFinal || mInstructions[i + 2]->mSrc[1].mFinal))
 		{
 			if (mInstructions[i + 2]->mSrc[1].mFinal)
