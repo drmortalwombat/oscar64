@@ -598,6 +598,8 @@ int main2(int argc, const char** argv)
 		{
 			compiler->mCompilerOptions |= COPT_TARGET_NES;
 			compiler->mCompilerOptions |= COPT_EXTENDED_ZERO_PAGE;
+			if (!(compiler->mCompilerOptions & COPT_NATIVE))
+				compiler->AddDefine(Ident::Unique("OSCAR_NATIVE_ALL"), "1");
 			compiler->mCompilerOptions |= COPT_NATIVE;
 			compiler->AddDefine(Ident::Unique("OSCAR_TARGET_NES"), "1");
 			switch (compiler->mTargetMachine)
