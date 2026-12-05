@@ -17684,23 +17684,21 @@ bool NativeCodeBasicBlock::CollectZeroPageSet(ZeroPageSet& locals, ZeroPageSet& 
 			case ASMIM_ZERO_PAGE_X:
 				if (mIns[i].mType == ASMIT_STA)
 				{
-					int j1 = i - 1;
-					while (j1 >= 0 && mIns[j1].mType != ASMIT_LDX)
-						j1--;
 					int j2 = i + 1;
 					while (j2 < mIns.Size() && (mIns[j2].mType != ASMIT_INX && mIns[j2].mType != ASMIT_DEX))
 						j2++;
 
-					if (j1 >= 0 && j2 + 1 < mIns.Size() && mIns[j1].mMode == ASMIM_IMMEDIATE)
+					int xv = RetrieveXValue(i);
+					if (xv >= 0 && j2 + 1 < mIns.Size())
 					{
 						if (mIns[j2].mType == ASMIT_INX && mIns[j2 + 1].mType == ASMIT_BNE)
 						{
-							for (int j = mIns[j1].mAddress; j < 256; j++)
+							for (int j = xv; j < 256; j++)
 								locals += (mIns[i].mAddress + j) & 255;
 						}
 						else if (mIns[j2].mType == ASMIT_DEX && mIns[j2 + 1].mType == ASMIT_BPL)
 						{
-							for (int j = 0; j <= mIns[j1].mAddress; j++)
+							for (int j = 0; j <= xv; j++)
 								locals += mIns[i].mAddress + j;
 						}
 					}
@@ -41420,6 +41418,8 @@ int NativeCodeBasicBlock::RetrieveYValue(int at, int depth) const
 	{
 		if (mIns[at].mType == ASMIT_LDY && mIns[at].mMode == ASMIM_IMMEDIATE)
 			return (mIns[at].mAddress + offset) & 0xff;
+		else if (mIns[at].mType == ASMIT_TAY)
+			return RetrieveAValue(at, depth);
 		else
 			return -1;
 	}
@@ -41463,6 +41463,8 @@ int NativeCodeBasicBlock::RetrieveXValue(int at, int depth) const
 	{
 		if (mIns[at].mType == ASMIT_LDX && mIns[at].mMode == ASMIM_IMMEDIATE)
 			return (mIns[at].mAddress + offset) & 0xff;
+		else if (mIns[at].mType == ASMIT_TAX)
+			return RetrieveAValue(at, depth);
 		else
 			return -1;
 	}
