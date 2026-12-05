@@ -1391,7 +1391,14 @@ void InterCodeGenerator::TranslateAssembler(InterCodeModule* mod, Declaration * 
 		}
 		else if (cexp->mAsmInsMode == ASMIM_ABSOLUTE && (cexp->mAsmInsType == ASMIT_JSR || cexp->mAsmInsType == ASMIT_JMP))
 		{
-			if (aexp && aexp->mLinkerObject && (aexp->mLinkerObject->mFlags & LOBJF_ZEROPAGESET))
+			if (aexp && aexp->mType == DT_LABEL)
+			{
+				if (aexp->mBase->mLinkerObject && (aexp->mBase->mLinkerObject->mFlags & LOBJF_ZEROPAGESET))
+					zpset |= aexp->mBase->mLinkerObject->mZeroPageSet;
+				else if (aexp->mBase->mLinkerObject != adec->mLinkerObject)
+					zpvalid = false;
+			}
+			else if (aexp && aexp->mLinkerObject && (aexp->mLinkerObject->mFlags & LOBJF_ZEROPAGESET))
 			{
 				zpset |= aexp->mLinkerObject->mZeroPageSet;
 			}

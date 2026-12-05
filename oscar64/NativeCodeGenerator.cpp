@@ -56268,6 +56268,15 @@ bool NativeCodeBasicBlock::OptimizeSingleEntryLoopInvariant(NativeCodeProcedure*
 
 	bool	changed = false;
 
+	NativeCodeBasicBlock* exitBlock = nullptr;
+	if (tails.Size() == 1)
+	{
+		if (lblocks.Contains(tails[0]->mTrueJump))
+			exitBlock = tails[0]->mFalseJump;
+		else
+			exitBlock = tails[0]->mTrueJump;
+	}
+
 	for (int bi = 0; bi < lblocks.Size(); bi++)
 	{
 		NativeCodeBasicBlock* block = lblocks[bi];
@@ -56317,6 +56326,74 @@ bool NativeCodeBasicBlock::OptimizeSingleEntryLoopInvariant(NativeCodeProcedure*
 							{
 								lblocks[i]->mEntryRequiredRegs += addr;
 								lblocks[i]->mExitRequiredRegs += addr;
+							}
+						}
+					}
+				}
+			}
+			else if (
+				exitBlock &&
+				block->mIns[i].mType == ASMIT_LDA && block->mIns[i].mMode == ASMIM_ZERO_PAGE && !(block->mIns[i].mLive & LIVE_MEM) &&
+				block->mIns[i + 1].mType == ASMIT_STA && block->mIns[i + 1].mMode == ASMIM_ZERO_PAGE && !(block->mIns[i + 1].mLive & LIVE_CPU_REG_A))
+			{
+				int sreg = block->mIns[i].mAddress, dreg = block->mIns[i + 1].mAddress;
+				if (!block->ReferencesZeroPage(sreg, 0, i) && !block->ReferencesZeroPage(dreg, 0, i))
+				{
+					int j = block->mIns.Size() - 1;
+					while (j > i && !block->mIns[j].ReferencesZeroPage(sreg) && !block->mIns[j].ReferencesZeroPage(dreg))
+						j--;
+					if (j > i &&
+						block->mIns[j - 1].mType == ASMIT_LDA && block->mIns[j - 1].mMode == ASMIM_ZERO_PAGE && block->mIns[j - 1].mAddress == dreg && !(block->mIns[j - 1].mLive & LIVE_MEM) &&
+						block->mIns[j].mType == ASMIT_STA && block->mIns[j].mMode == ASMIM_ZERO_PAGE && block->mIns[j].mAddress == sreg && !(block->mIns[j].mLive & LIVE_CPU_REG_A))
+					{
+						int k = 0;
+						while (k < lblocks.Size() && (k == bi || !lblocks[k]->ReferencesZeroPage(sreg) && !lblocks[k]->ReferencesZeroPage(dreg)))
+							k++;
+						if (k == lblocks.Size())
+						{
+							bool	ok = true;
+							if (!prev->mExitRequiredRegs[CPU_REG_A])
+							{
+								prev->mIns.Push(block->mIns[i]);
+								prev->mIns.Push(block->mIns[i + 1]);
+							}
+							else if (!prev->mExitRequiredRegs[CPU_REG_X])
+							{
+								prev->mIns.Push(NativeCodeInstruction(block->mIns[i].mIns, ASMIT_LDX, block->mIns[i]));
+								prev->mIns.Push(NativeCodeInstruction(block->mIns[i + 1].mIns, ASMIT_STX, block->mIns[i + 1]));
+							}
+							else if (!prev->mExitRequiredRegs[CPU_REG_Y])
+							{
+								prev->mIns.Push(NativeCodeInstruction(block->mIns[i].mIns, ASMIT_LDY, block->mIns[i]));
+								prev->mIns.Push(NativeCodeInstruction(block->mIns[i + 1].mIns, ASMIT_STY, block->mIns[i + 1]));
+							}
+							else
+								ok = false;
+
+							if (ok)
+							{
+								if (tails[0]->mTrueJump == exitBlock)
+									tails[0]->mTrueJump = exitBlock = BuildSingleEntry(exitBlock);
+								else
+									tails[0]->mFalseJump = exitBlock = BuildSingleEntry(exitBlock);
+
+								exitBlock->mIns.Insert(0, block->mIns[j - 1]);
+								exitBlock->mIns.Insert(1, block->mIns[j]);
+
+								block->mIns.Remove(j - 1, 2);
+								block->mIns.Remove(i, 2);
+
+								changed = true;
+
+								prev->mExitRequiredRegs += dreg;
+								mEntryRequiredRegs += dreg;
+								mExitRequiredRegs += dreg;
+
+								for (int i = 0; i < lblocks.Size(); i++)
+								{
+									lblocks[i]->mEntryRequiredRegs += dreg;
+									lblocks[i]->mExitRequiredRegs += dreg;
+								}
 							}
 						}
 					}
