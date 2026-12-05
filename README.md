@@ -56,4 +56,6 @@ This is a link to third party projects using Oscar64 or providing libraries to u
 
 [OscarTutorials for Atari XL/XE](https://github.com/arekbr/OscarTutorials-Atari-XLXE)
 
+[MEGA65 headers, native examples and tutorials](https://github.com/arekbr/oscar64-mega65-include)
+
 []()
