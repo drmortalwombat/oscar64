@@ -19,6 +19,14 @@ inline void spr_show(char sp, bool show);
 
 inline void spr_move(char sp, int xpos, int ypos);
 
+// move a sprite to the given position, only uses 8 bit y and 9 bit x
+
+inline void spr_move_x(char sp, int xpos);
+
+// move a sprite to the given position, only uses 8 bit y and 9 bit x
+
+inline void spr_move_y(char sp, int ypos);
+
 // get current x position of sprite
 
 inline int spr_posx(char sp);

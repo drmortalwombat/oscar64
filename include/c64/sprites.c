@@ -72,6 +72,24 @@ void spr_move(char sp, int xpos, int ypos)
 		vic.spr_msbx &= ~(1 << sp);
 }
 
+void spr_move_x(char sp, int xpos)
+{
+	__assume (sp < 8);
+
+	vic.spr_pos[sp].x = xpos & 0xff;
+	if (xpos & 0x100)
+		vic.spr_msbx |= 1 << sp;
+	else
+		vic.spr_msbx &= ~(1 << sp);
+}
+
+void spr_move_y(char sp, int ypos)
+{
+	__assume (sp < 8);
+
+	vic.spr_pos[sp].y = ypos;
+}
+
 void spr_move16(char sp, int xpos, int ypos)
 {
 	__assume (sp < 8);

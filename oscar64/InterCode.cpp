@@ -7,7 +7,7 @@
 
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\cldiss.txt"
-#define CHECK_FUNC			"directionLookupSentinel_captureInput"
+#define CHECK_FUNC			"add"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -27748,25 +27748,43 @@ bool InterCodeBasicBlock::PeepholeReplaceOptimizationIns(int i, const GrowingVar
 			//						!mInstructions[i + 1]->ReferencesTemp(mInstructions[i + 0]->mDst.mTemp) &&
 			(mInstructions[i + 2]->mSrc[0].mFinal || mInstructions[i + 2]->mSrc[1].mFinal))
 		{
-			if (mInstructions[i + 2]->mSrc[1].mFinal)
+			if (IsIntegerType(mInstructions[i + 2]->mDst.mType))
 			{
-				mInstructions[i + 0]->mSrc[0].mIntConst += mInstructions[i + 1]->mSrc[0].mIntConst;
-				mInstructions[i + 1]->mSrc[1].mFinal = false;
-				mInstructions[i + 2]->mSrc[0] = mInstructions[i + 1]->mSrc[1];
-				mInstructions[i + 0]->mDst.mRange.Reset();
-				mInstructions[i + 2]->mDst.mRange.Reset();
+				if (mInstructions[i + 2]->mSrc[1].mFinal)
+				{
+					mInstructions[i + 0]->mSrc[0].mIntConst += mInstructions[i + 1]->mSrc[0].mIntConst;
+					mInstructions[i + 1]->mSrc[1].mFinal = false;
+					mInstructions[i + 2]->mSrc[0] = mInstructions[i + 1]->mSrc[1];
+					mInstructions[i + 0]->mDst.mRange.Reset();
+					mInstructions[i + 2]->mDst.mRange.Reset();
+				}
+				else
+				{
+					mInstructions[i + 1]->mSrc[1].mIntConst += mInstructions[i + 0]->mSrc[0].mIntConst;
+					mInstructions[i + 0]->mSrc[1].mFinal = false;
+					mInstructions[i + 2]->mSrc[0] = mInstructions[i + 0]->mSrc[1];
+
+					mInstructions[i + 1]->mDst.mRange.Reset();
+					mInstructions[i + 2]->mDst.mRange.Reset();
+				}
+				return true;
 			}
-			else
+			else if (mInstructions[i + 2]->mDst.mType == IT_FLOAT && float(mInstructions[i + 0]->mSrc[0].mFloatConst + mInstructions[i + 1]->mSrc[0].mFloatConst) - mInstructions[i + 1]->mSrc[0].mFloatConst == mInstructions[i + 0]->mSrc[0].mFloatConst)
 			{
-				mInstructions[i + 1]->mSrc[1].mIntConst += mInstructions[i + 0]->mSrc[0].mIntConst;
-				mInstructions[i + 0]->mSrc[1].mFinal = false;
-				mInstructions[i + 2]->mSrc[0] = mInstructions[i + 0]->mSrc[1];
-
-				mInstructions[i + 1]->mDst.mRange.Reset();
-				mInstructions[i + 2]->mDst.mRange.Reset();
+				if (mInstructions[i + 2]->mSrc[1].mFinal)
+				{
+					mInstructions[i + 0]->mSrc[0].mFloatConst += mInstructions[i + 1]->mSrc[0].mFloatConst;
+					mInstructions[i + 1]->mSrc[1].mFinal = false;
+					mInstructions[i + 2]->mSrc[0] = mInstructions[i + 1]->mSrc[1];
+				}
+				else
+				{
+					mInstructions[i + 1]->mSrc[1].mFloatConst += mInstructions[i + 0]->mSrc[0].mFloatConst;
+					mInstructions[i + 0]->mSrc[1].mFinal = false;
+					mInstructions[i + 2]->mSrc[0] = mInstructions[i + 0]->mSrc[1];
+				}
+				return true;
 			}
-
-			return true;
 		}
 
 		if (
