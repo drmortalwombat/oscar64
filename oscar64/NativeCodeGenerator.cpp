@@ -75209,7 +75209,13 @@ void NativeCodeProcedure::Optimize(void)
 		{
 			ResetVisited();
 			if (mEntryBlock->JoinCommonHeadSequence())
+			{
 				changed = true;
+				// Moving a store into predecessor blocks changes which values are live across the join.
+				BuildDataFlowSets();
+				ResetVisited();
+				mEntryBlock->RemoveUnusedResultInstructions();
+			}
 		}
 #if _DEBUG
 		ResetVisited();
