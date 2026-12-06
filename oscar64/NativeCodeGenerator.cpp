@@ -29420,6 +29420,15 @@ bool NativeCodeBasicBlock::JoinCommonHeadSequence(void)
 								live |= LIVE_CPU_REG_Y;
 								mEntryRequiredRegs += CPU_REG_Y;
 							}
+
+							if (mIns[0].mMode == ASMIM_ZERO_PAGE)
+								mEntryRequiredRegs += mIns[0].mAddress;
+							else if (mIns[0].mMode == ASMIM_INDIRECT_Y)
+							{
+								mEntryRequiredRegs += mIns[0].mAddress;
+								mEntryRequiredRegs += mIns[0].mAddress + 1;
+							}
+
 							for (int i = 0; i < mEntryBlocks.Size(); i++)
 							{
 								NativeCodeBasicBlock* eb = mEntryBlocks[i];
@@ -29430,6 +29439,14 @@ bool NativeCodeBasicBlock::JoinCommonHeadSequence(void)
 									eb->mExitRequiredRegs += CPU_REG_X;
 								if (live & LIVE_CPU_REG_Y)
 									eb->mExitRequiredRegs += CPU_REG_Y;
+								if (mIns[0].mMode == ASMIM_ZERO_PAGE)
+									eb->mExitRequiredRegs += mIns[0].mAddress;
+								else if (mIns[0].mMode == ASMIM_INDIRECT_Y)
+								{
+									eb->mExitRequiredRegs += mIns[0].mAddress;
+									eb->mExitRequiredRegs += mIns[0].mAddress + 1;
+								}
+
 								eb->mIns.Remove(sz - 1);
 							}
 							changed = true;
@@ -29463,6 +29480,13 @@ bool NativeCodeBasicBlock::JoinCommonHeadSequence(void)
 								live |= LIVE_CPU_REG_Y;
 								mEntryRequiredRegs += CPU_REG_Y;
 							}
+							if (mIns[0].mMode == ASMIM_ZERO_PAGE)
+								mEntryRequiredRegs += mIns[0].mAddress;
+							else if (mIns[0].mMode == ASMIM_INDIRECT_Y)
+							{
+								mEntryRequiredRegs += mIns[0].mAddress;
+								mEntryRequiredRegs += mIns[0].mAddress + 1;
+							}
 
 							for (int i = 0; i < mEntryBlocks.Size(); i++)
 							{
@@ -29475,6 +29499,13 @@ bool NativeCodeBasicBlock::JoinCommonHeadSequence(void)
 									eb->mExitRequiredRegs += CPU_REG_X;
 								if (live & LIVE_CPU_REG_Y)
 									eb->mExitRequiredRegs += CPU_REG_Y;
+								if (mIns[0].mMode == ASMIM_ZERO_PAGE)
+									eb->mExitRequiredRegs += mIns[0].mAddress;
+								else if (mIns[0].mMode == ASMIM_INDIRECT_Y)
+								{
+									eb->mExitRequiredRegs += mIns[0].mAddress;
+									eb->mExitRequiredRegs += mIns[0].mAddress + 1;
+								}
 								eb->mIns.Remove(sz - 1);
 							}
 							changed = true;
@@ -29500,7 +29531,10 @@ bool NativeCodeBasicBlock::JoinCommonHeadSequence(void)
 									int live = mEntryBlocks[ei]->mIns[mEntryBlocks[ei]->mTemp].mLive;
 									mEntryBlocks[ei]->mIns[mEntryBlocks[ei]->mTemp] = mIns[i + 1];
 									mEntryBlocks[ei]->mIns[mEntryBlocks[ei]->mTemp].mLive |= live;
+									mEntryBlocks[ei]->mExitRequiredRegs += mIns[i + 1].mAddress;
 								}
+								mEntryRequiredRegs += mIns[i + 1].mAddress;
+
 								mIns[i].mType = ASMIT_NOP; mIns[i].mMode = ASMIM_IMPLIED;
 								mIns[i + 1].mType = ASMIT_NOP; mIns[i + 1].mMode = ASMIM_IMPLIED;
 								changed = true;
@@ -75263,10 +75297,12 @@ void NativeCodeProcedure::Optimize(void)
 			if (mEntryBlock->JoinCommonHeadSequence())
 			{
 				changed = true;
+#if 0
 				// Moving a store into predecessor blocks changes which values are live across the join.
 				BuildDataFlowSets();
 				ResetVisited();
 				mEntryBlock->RemoveUnusedResultInstructions();
+#endif
 			}
 		}
 #if _DEBUG
