@@ -45,6 +45,7 @@ protected:
 	void PropagateParamCommas(Expression *& fexp, Expression*& exp);
 	bool ReplaceGlobalConst(Expression* exp);
 	bool ReplaceConstCalls(Expression*& exp);
+	bool ReplaceConstFlows(Expression*& exp);
 	bool UnrollLoops(Expression*& exp);
 
 	bool CheckSplitAggregates(Declaration* func, Expression* exp);

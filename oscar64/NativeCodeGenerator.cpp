@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"main"
+#define CHECK_FUNC			"transpose"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -15267,6 +15267,19 @@ void NativeCodeBasicBlock::RelationalOperator(InterCodeProcedure* proc, const In
 		else
 			mIns.Push(NativeCodeInstruction(ins, ASMIT_LDA, ASMIM_ZERO_PAGE, BC_REG_TMP + proc->mTempOffset[ins->mSrc[1].mTemp]));
 		this->Close(ins, falseJump, trueJump, ASMIT_BEQ);
+	}
+#endif
+#if 1
+	// Special case range <= 256
+	else if (ins->mSrc[0].mTemp < 0 && (op == IA_CMPEQ || op == IA_CMPNE) &&
+		ins->mSrc[1].mRange.IsBound() && ins->mSrc[1].mRange.mMaxValue - ins->mSrc[1].mRange.mMinValue < 256)
+		{
+			if (ins->mSrc[1].mTemp < 0)
+				mIns.Push(NativeCodeInstruction(ins, ASMIT_LDA, ASMIM_IMMEDIATE, ins->mSrc[1].mIntConst & 0xff));
+			else
+				mIns.Push(NativeCodeInstruction(ins, ASMIT_LDA, ASMIM_ZERO_PAGE, BC_REG_TMP + proc->mTempOffset[ins->mSrc[1].mTemp]));
+			mIns.Push(NativeCodeInstruction(ins, ASMIT_CMP, ASMIM_IMMEDIATE, ins->mSrc[0].mIntConst & 0xff));
+			this->Close(ins, trueJump, falseJump, op == IA_CMPEQ ? ASMIT_BEQ : ASMIT_BNE);
 	}
 #endif
 #if 1
@@ -54655,7 +54668,7 @@ bool NativeCodeBasicBlock::OptimizeXYSimpleLoop(void)
 						i++;
 					if (i < sz && i >= 3 && mIns[i].mType == ASMIT_TAX && mIns[i - 3].mType == ASMIT_TYA && mIns[i - 2].mType == ASMIT_CLC && mIns[i - 1].mType == ASMIT_ADC)
 					{
-						int j = i + 4;
+						int j = i + 1;
 						while (j < sz && !mIns[j].ChangesXReg())
 							j++;
 						if (j == sz)
@@ -57344,6 +57357,45 @@ bool NativeCodeBasicBlock::OptimizeSingleEntryLoopInvariant(NativeCodeProcedure*
 				}
 			}
 
+		}
+	}
+
+	if (!changed)
+	{
+		if (exitBlock && tails.Size() == 1 && loops.Size() == 1 && tails[0] == loops[0])
+		{
+			NativeCodeBasicBlock* tail = tails[0];
+			int tz = tail->mIns.Size();
+			if (tz >= 4 &&
+				tail->mIns[tz - 1].mType == ASMIT_CMP && tail->mIns[tz - 1].mMode == ASMIM_IMMEDIATE && !(tail->mIns[tz - 1].mLive & (LIVE_CPU_REG_A | LIVE_CPU_REG_C)) &&
+				tail->mIns[tz - 2].mType == ASMIT_STA && tail->mIns[tz - 2].mMode == ASMIM_ZERO_PAGE && 
+				tail->mIns[tz - 3].mType == ASMIT_ADC && tail->mIns[tz - 3].mMode == ASMIM_IMMEDIATE && tail->mIns[tz - 3].mAddress == 0 &&
+				tail->mIns[tz - 4].mType == ASMIT_LDA && tail->mIns[tz - 4].mMode == ASMIM_ZERO_PAGE && tail->mIns[tz - 4].mAddress == tail->mIns[tz - 2].mAddress)
+			{
+				if (tail->mBranch == ASMIT_BEQ && this == tail->mFalseJump || tail->mBranch == ASMIT_BNE && this == tail->mTrueJump)
+				{
+					int addr = tail->mIns[tz - 2].mAddress;
+					if (!tail->ReferencesZeroPage(addr, 0, tz - 4) && !exitBlock->mEntryRequiredRegs[addr])
+					{
+						int i = 0;
+						while (i < lblocks.Size() && (lblocks[i] == tail || !lblocks[i]->ReferencesZeroPage(addr)))
+							i++;
+						if (i == lblocks.Size())
+						{
+							int pval = prev->RetrieveZPValue(addr, prev->mIns.Size());
+							if (pval >= 0 && tail->mIns[tz - 1].mAddress == pval + 1)
+							{
+								if (tail->mBranch == ASMIT_BEQ)
+									tail->mBranch = ASMIT_BCS;
+								else
+									tail->mBranch = ASMIT_BCC;
+								tail->mIns.Remove(tz - 4, 4);
+								changed = true;
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 

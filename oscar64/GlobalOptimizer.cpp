@@ -286,6 +286,83 @@ bool GlobalOptimizer::CheckUnusedReturns(Expression*& exp)
 	return changed;
 }
 
+bool GlobalOptimizer::ReplaceConstFlows(Expression*& exp)
+{
+	bool	changed = false;
+
+	if (exp->mType == EX_IF)
+	{
+		if (exp->mLeft->mType == EX_CONSTANT)
+		{
+			if (exp->mLeft->mDecType->IsIntegerType())
+			{
+				if (exp->mLeft->mDecValue->mInteger)
+				{
+					if (!exp->mRight->mRight || !exp->mRight->mRight->HasLabel())
+					{
+						exp = exp->mRight->mLeft;
+						changed = true;
+					}
+				}
+				else if (!exp->mRight->mLeft->HasLabel())
+				{
+					if (exp->mRight->mRight)
+						exp = exp->mRight->mRight;
+					else
+						exp = new Expression(exp->mLocation, EX_VOID);
+					changed = true;
+				}
+			}
+		}
+	}
+	else if (exp->mType == EX_CONDITIONAL)
+	{
+		if (exp->mLeft->mType == EX_CONSTANT)
+		{
+			if (exp->mLeft->mDecType->IsIntegerType())
+			{
+				if (exp->mLeft->mDecValue->mInteger)
+				{
+					if (!exp->mRight->mRight->HasSideEffects())
+					{
+						exp = exp->mRight->mLeft;
+						changed = true;
+					}
+				}
+				else
+				{
+					if (!exp->mRight->mLeft->HasSideEffects())
+					{
+						exp = exp->mRight->mRight;
+						changed = true;
+					}
+				}
+			}
+		}
+	}
+	else if (exp->mType == EX_WHILE)
+	{
+		if (exp->mLeft->mType == EX_CONSTANT)
+		{
+			if (exp->mLeft->mDecType->IsIntegerType())
+			{
+				if (!exp->mLeft->mDecValue->mInteger)
+				{
+					exp = new Expression(exp->mLocation, EX_VOID);
+					changed = true;
+				}
+			}
+		}
+	}
+
+	if (exp->mLeft && ReplaceConstFlows(exp->mLeft))
+		changed = true;
+	if (exp->mRight && ReplaceConstFlows(exp->mRight))
+		changed = true;
+
+	return changed;
+}
+
 bool GlobalOptimizer::ReplaceConstCalls(Expression*& exp) 
 {
 	bool	changed = false;
@@ -955,6 +1032,9 @@ bool GlobalOptimizer::Optimize(void)
 			if (ReplaceGlobalConst(func->mValue))
 				changed = true;
 #if 1
+			if (ReplaceConstFlows(func->mValue))
+				changed = true;
+
 			if (ReplaceConstCalls(func->mValue))
 				changed = true;
 
@@ -1210,7 +1290,7 @@ void GlobalOptimizer::AnalyzeGlobalVariable(Declaration* dec)
 				if (dec->mValue->mType == EX_CONSTANT)
 				{
 					dec->mOptFlags |= OPTF_VAR_RANGE_LIMITED;
-					dec->mMinValue = dec->mMaxValue = dec->mValue->mDecValue->mInteger;
+					dec->mMinValue = dec->mMaxValue = dec->mBase->CastInteger( dec->mValue->mDecValue->mInteger );
 				}
 			}
 			else
@@ -1389,8 +1469,8 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 
 					if (vdec->mOptFlags & OPTF_VAR_RANGE_LIMITED)
 					{
-						vdec->mMinValue = int64min(vdec->mMinValue, exp->mRight->mDecValue->mInteger);
-						vdec->mMaxValue = int64max(vdec->mMaxValue, exp->mRight->mDecValue->mInteger);
+						vdec->mMinValue = int64min(vdec->mMinValue, vdec->mBase->CastInteger(exp->mRight->mDecValue->mInteger));
+						vdec->mMaxValue = int64max(vdec->mMaxValue, vdec->mBase->CastInteger(exp->mRight->mDecValue->mInteger));
 					}
 
 					vdec->mOptFlags |= OPTF_VAR_COPY;
@@ -1572,14 +1652,14 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 									if (pdec->mBase->IsIntegerType())
 									{
 										pdec->mOptFlags |= OPTF_VAR_RANGE_LIMITED;
-										pdec->mMinValue = int64min(pex->mDecValue->mInteger, pdec->mValue->mDecValue->mInteger);
-										pdec->mMaxValue = int64max(pex->mDecValue->mInteger, pdec->mValue->mDecValue->mInteger);
+										pdec->mMinValue = int64min(pdec->mBase->CastInteger(pex->mDecValue->mInteger), pdec->mValue->mDecValue->mInteger);
+										pdec->mMaxValue = int64max(pdec->mBase->CastInteger(pex->mDecValue->mInteger), pdec->mValue->mDecValue->mInteger);
 									}
 								}
 							}
 							else
 							{
-								pdec->mValue = pex;
+								pdec->mValue = pex->ConstCast(pdec->mBase);
 								pdec->mOptFlags |= OPTF_VAR_CONST;
 							}
 						}
@@ -1587,8 +1667,8 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 						{
 							if (pdec->mOptFlags & OPTF_VAR_CONST)
 							{
-								pdec->mMinValue = pdec->mValue->mDecValue->mInteger;
-								pdec->mMaxValue = pdec->mValue->mDecValue->mInteger;
+								pdec->mMinValue = pdec->mBase->CastInteger(pdec->mValue->mDecValue->mInteger);
+								pdec->mMaxValue = pdec->mBase->CastInteger(pdec->mValue->mDecValue->mInteger);
 
 								pdec->mOptFlags |= OPTF_VAR_RANGE_LIMITED;
 							}
@@ -1596,8 +1676,8 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 							pdec->mOptFlags |= OPTF_VAR_NOCONST;
 							pdec->mOptFlags &= ~OPTF_VAR_CONST;
 
-							pdec->mMinValue = int64min(pdec->mMinValue, pex->mDecValue->mBase->MinInteger());
-							pdec->mMaxValue = int64max(pdec->mMaxValue, pex->mDecValue->mBase->MaxInteger());
+							pdec->mMinValue = int64min(pdec->mMinValue, pdec->mBase->CastInteger(pex->mDecValue->mBase->MinInteger()));
+							pdec->mMaxValue = int64max(pdec->mMaxValue, pdec->mBase->CastInteger(pex->mDecValue->mBase->MaxInteger()));
 
 							if (pdec->mMinValue < pdec->mBase->MinInteger() || pdec->mMaxValue > pdec->mBase->MaxInteger())
 								pdec->mOptFlags &= ~OPTF_VAR_RANGE_LIMITED;
@@ -1628,13 +1708,13 @@ Declaration* GlobalOptimizer::Analyze(Expression* exp, Declaration* procDec, uin
 					{
 						if (pex->mType == EX_CONSTANT && pdec->mBase->IsIntegerType() && pdec->mBase->CanAssign(pex->mDecType))
 						{
-							pdec->mMinValue = int64min(pex->mDecValue->mInteger, pdec->mMinValue);
-							pdec->mMaxValue = int64max(pex->mDecValue->mInteger, pdec->mMaxValue);
+							pdec->mMinValue = int64min(pdec->mBase->CastInteger(pex->mDecValue->mInteger), pdec->mMinValue);
+							pdec->mMaxValue = int64max(pdec->mBase->CastInteger(pex->mDecValue->mInteger), pdec->mMaxValue);
 						}
 						else if (pex->mType == EX_VARIABLE && pdec->mBase->IsIntegerType() && pdec->mBase->CanAssign(pex->mDecType))
 						{
-							pdec->mMinValue = int64min(pdec->mMinValue, pex->mDecValue->mBase->MinInteger());
-							pdec->mMaxValue = int64max(pdec->mMaxValue, pex->mDecValue->mBase->MaxInteger());
+							pdec->mMinValue = int64min(pdec->mMinValue, pdec->mBase->CastInteger(pex->mDecValue->mBase->MinInteger()));
+							pdec->mMaxValue = int64max(pdec->mMaxValue, pdec->mBase->CastInteger(pex->mDecValue->mBase->MaxInteger()));
 
 							if (pdec->mMinValue < pdec->mBase->MinInteger() || pdec->mMaxValue > pdec->mBase->MaxInteger())
 								pdec->mOptFlags &= ~OPTF_VAR_RANGE_LIMITED;

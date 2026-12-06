@@ -361,6 +361,17 @@ void Expression::Dump(int ident) const
 		mRight->Dump(ident + 1);
 }
 
+bool Expression::HasLabel(void) const
+{
+	if (mType == EX_LABEL)
+		return true;
+
+	if (mLeft && mLeft->HasLabel()) return true;
+	if (mRight && mRight->HasLabel()) return true;
+
+	return false;
+}
+
 bool Expression::HasSideEffects(void) const
 {
 	switch (mType)
@@ -525,6 +536,20 @@ void Expression::ReplaceVariable(Declaration* pvar, Declaration* nvar)
 
 	if (mType == EX_VARIABLE && mDecValue == pvar)
 		mDecValue = nvar;
+}
+
+Expression* Expression::ConstCast(Declaration* type)
+{
+	Declaration* ndec = mDecValue->ConstCast(type);
+	if (ndec != mDecValue)
+	{
+		Expression* exp = new Expression(mLocation, EX_CONSTANT);
+		exp->mDecType = type;
+		exp->mDecValue = ndec;
+		exp->mConst = true;
+		return exp;
+	}
+	return this;
 }
 
 Expression* Expression::ToVarConst(Declaration* pvar, Declaration* pconst) const

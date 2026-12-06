@@ -289,11 +289,13 @@ public:
 	Expression* ConstantFold(Errors * errors, LinkerSection* dataSection, Linker * linker = nullptr);
 	Expression* ConstantDereference(Errors* errors, LinkerSection* dataSection);
 	bool HasSideEffects(void) const;
+	bool HasLabel(void) const;
 	Expression* ListAppend(Expression* lexp);
 	Expression* ToAlternateThis(Declaration* pthis, Declaration* nthis);
 	Expression* Clone(void) const;
 	Expression* Clone(const Location & loc) const;
 	Expression* ToVarConst(Declaration* pvar, Declaration* pconst) const;
+	Expression* ConstCast(Declaration* type);
 
 	void ReplaceVariable(Declaration* pvar, Declaration* nvar);
 
