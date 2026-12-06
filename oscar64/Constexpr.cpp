@@ -317,7 +317,7 @@ double ConstexprInterpreter::Value::GetFloat(void) const
 
 ConstexprInterpreter::Value ConstexprInterpreter::Value::GetPtr(void) const
 {
-	return GetPtrAt(0, mDecType->mBase);
+	return GetPtrAt(0, mDecType);
 }
 
 bool ConstexprInterpreter::Value::GetBool(void) const
@@ -444,7 +444,15 @@ ConstexprInterpreter::Value ConstexprInterpreter::Value::GetPtrAt(int at, Declar
 {
 	const ValueItem* dp = GetAddr() + at;
 
-	return Value(mLocation, dp->mBaseValue, type, uint16(dp[0].mByte | ((uint32)(dp[1].mByte) << 8)));
+	if (type->mType == DT_TYPE_POINTER)
+	{
+		return Value(mLocation, dp->mBaseValue, type, uint16(dp[0].mByte | ((uint32)(dp[1].mByte) << 8)));
+	}
+	else
+	{
+		int64	iv = GetIntAt(at, type);
+		return Value(mLocation, dp->mBaseValue, type, int(iv & 0xffff));
+	}
 }
 
 void ConstexprInterpreter::Value::PutVarAt(Declaration* var, int64 v, int at, Declaration* type)
@@ -569,12 +577,25 @@ ConstexprInterpreter::Value ConstexprInterpreter::Value::ToRValue(Errors * error
 		else
 			return Value(mLocation, GetAddr(), mDecType);
 	}
+	else if (mDecValue && mDecValue->mType == DT_VARIABLE && mDecValue->mBase->mType == DT_TYPE_ARRAY)
+	{
+		Value	v(mLocation, mDecType->BuildArrayPointer());
+
+		v.PutPtr(new Value(mLocation, mDecValue, mDecType, 0));
+		return v;
+	}
 	else
 		return *this;
 }
 
 void ConstexprInterpreter::Value::Assign(const Value& v, Errors* errors)
 {
+	if (mDecValue)
+	{
+		errors->Error(v.mLocation, EERR_INVALID_CONSTEXPR, "invalid constexpression assignment");
+		return;
+	}
+
 	switch (mDecType->mType)
 	{
 	case DT_TYPE_INTEGER:
@@ -1315,6 +1336,8 @@ ConstexprInterpreter::Value ConstexprInterpreter::EvalTypeCast(Expression* exp, 
 		v.PutFloat(vl.GetFloat());
 	else if (type->IsIntegerType())
 		v.PutInt(vl.GetInt());
+	else if (type->mType == DT_TYPE_POINTER)
+		v.PutPtr(vl.GetPtr());
 
 	return v;
 }
@@ -1522,7 +1545,11 @@ ConstexprInterpreter::Value ConstexprInterpreter::Eval(Expression* exp)
 		}
 		else if (exp->mDecValue->mType == DT_VARIABLE)
 		{
-			if (!(exp->mDecValue->mFlags & (DTF_STATIC | DTF_GLOBAL)))
+			if (exp->mDecValue->mFlags & (DTF_STATIC | DTF_GLOBAL))
+			{
+				return Value(exp->mLocation, exp->mDecValue, exp->mDecType, 0);
+			}
+			else
 			{
 				if (!mLocals[exp->mDecValue->mVarIndex].mDataSize)
 				{
