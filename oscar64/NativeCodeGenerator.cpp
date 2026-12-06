@@ -32932,6 +32932,8 @@ bool NativeCodeBasicBlock::JoinTailCodeSequences(bool loops)
 							}
 						}
 					}
+					// The successor now uses the accumulator value that the store leaves in A.
+					mIns[sz - 1].mLive |= LIVE_CPU_REG_A;
 					mExitRequiredRegs += CPU_REG_A;
 
 					if (zlive)
