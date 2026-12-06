@@ -429,6 +429,9 @@ rem @echo off
 @call :test conditionalpanelcopytest.c
 @if %errorlevel% neq 0 goto :error
 
+@call :test conditionalinventorypointertest.c
+@if %errorlevel% neq 0 goto :error
+
 @call :test localoffsetpanelcopytest.c
 @if %errorlevel% neq 0 goto :error
 
