@@ -733,7 +733,7 @@ int Emulator::Emulate(int startIP, int exitIP, int trace, bool iorange, bool fil
 		}
 
 		uint8		opcode = mMemory[mIP];
-		AsmInsData	d = DecInsData[opcode];
+		const AsmInsData &	d(DecInsData[opcode]);
 		int			addr = 0, taddr;
 		int			ip = mIP;
 		

@@ -3,7 +3,7 @@
 #include <string.h>
 
 
-AsmInsData	DecInsData[256] = {
+const AsmInsData	DecInsData[256] = {
 	{ASMIT_BRK, ASMIM_IMPLIED},
 	{ASMIT_ORA, ASMIM_INDIRECT_X},
 	{ASMIT_INV},

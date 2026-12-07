@@ -65,7 +65,7 @@ static const uint32 ASMIFLG_CONTROL_FLOW	= 0x00010000;
 static const uint32 ASMIFLG_CALL			= 0x00020000;
 
 
-extern AsmInsData	DecInsData[256];
+extern const AsmInsData	DecInsData[256];
 
 extern short AsmInsOpcodes[NUM_ASM_INS_TYPES][NUM_ASM_INS_MODES];
 

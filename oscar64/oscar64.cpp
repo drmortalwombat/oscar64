@@ -746,7 +746,6 @@ int main2(int argc, const char** argv)
 			{
 				compiler->WriteOutputFile(targetPath, diskImage);
 
-
 				if (emulate)
 					compiler->ExecuteCode(profile, trace, asserts, iorange, fileio);
 			}

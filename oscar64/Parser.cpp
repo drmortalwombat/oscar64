@@ -10292,6 +10292,9 @@ Expression* Parser::ParseMulExpression(bool lhs)
 {
 	Expression* exp = ParsePrefixExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_MUL || mScanner->mToken == TK_DIV || mScanner->mToken == TK_MOD)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_BINARY);
@@ -10509,6 +10512,9 @@ Expression* Parser::ParseAddExpression(bool lhs)
 {
 	Expression* exp = ParseMulExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_ADD || mScanner->mToken == TK_SUB)
 	{
 		Expression * nexp = new Expression(mScanner->mLocation, EX_BINARY);
@@ -10585,6 +10591,9 @@ Expression* Parser::ParseShiftExpression(bool lhs)
 {
 	Expression* exp = ParseAddExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_LEFT_SHIFT || mScanner->mToken == TK_RIGHT_SHIFT)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_BINARY);
@@ -10614,6 +10623,9 @@ Expression* Parser::ParseRelationalExpression(bool lhs)
 {
 	Expression* exp = ParseShiftExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken >= TK_EQUAL && mScanner->mToken <= TK_LESS_EQUAL)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_RELATIONAL);
@@ -10639,6 +10651,9 @@ Expression* Parser::ParseBinaryAndExpression(bool lhs)
 {
 	Expression* exp = ParseRelationalExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_BINARY_AND)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_BINARY);
@@ -10659,6 +10674,9 @@ Expression* Parser::ParseBinaryAndExpression(bool lhs)
 Expression* Parser::ParseBinaryXorExpression(bool lhs)
 {
 	Expression* exp = ParseBinaryAndExpression(lhs);
+
+	if (exp->mType == EX_LABEL)
+		return exp;
 
 	while (mScanner->mToken == TK_BINARY_XOR)
 	{
@@ -10685,6 +10703,9 @@ Expression* Parser::ParseBinaryOrExpression(bool lhs)
 {
 	Expression* exp = ParseBinaryXorExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_BINARY_OR)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_BINARY);
@@ -10710,6 +10731,9 @@ Expression* Parser::ParseLogicAndExpression(bool lhs)
 {
 	Expression* exp = ParseBinaryOrExpression(lhs);
 
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	while (mScanner->mToken == TK_LOGICAL_AND)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_LOGICAL_AND);
@@ -10731,6 +10755,9 @@ Expression* Parser::ParseLogicAndExpression(bool lhs)
 Expression* Parser::ParseLogicOrExpression(bool lhs)
 {
 	Expression* exp = ParseLogicAndExpression(lhs);
+
+	if (exp->mType == EX_LABEL)
+		return exp;
 
 	while (mScanner->mToken == TK_LOGICAL_OR)
 	{
@@ -10754,6 +10781,9 @@ Expression* Parser::ParseConditionalExpression(bool lhs)
 {
 	Expression* exp = ParseLogicOrExpression(lhs);
 	
+	if (exp->mType == EX_LABEL)
+		return exp;
+
 	if (mScanner->mToken == TK_QUESTIONMARK)
 	{
 		Expression* nexp = new Expression(mScanner->mLocation, EX_CONDITIONAL);
