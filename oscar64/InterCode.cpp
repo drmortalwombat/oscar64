@@ -7,7 +7,7 @@
 
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\cldiss.txt"
-#define CHECK_FUNC			"xoffset"
+#define CHECK_FUNC			"main"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -19007,6 +19007,14 @@ void InterCodeBasicBlock::ApplyStaticStack(InterOperand & iop, const GrowingVari
 		iop.mLinkerObject = localVars[iop.mVarIndex]->mLinkerObject;
 		iop.mVarIndex = localVars[iop.mVarIndex]->mIndex;
 	}	
+	else if (iop.mMemoryBase == IM_LOCAL)
+	{
+		assert(localVars[iop.mVarIndex]->mIndex < mProc->mModule->mGlobalVars.Size());
+
+		iop.mMemoryBase = IM_GLOBAL;
+		iop.mLinkerObject = localVars[iop.mVarIndex]->mLinkerObject;
+		iop.mVarIndex = localVars[iop.mVarIndex]->mIndex;
+	}
 }
 
 void InterCodeBasicBlock::CollectStaticStackDependencies(LinkerObject* lobj)
@@ -19061,6 +19069,9 @@ void InterCodeBasicBlock::CollectStaticStack(LinkerObject* lobj, const GrowingVa
 				ApplyStaticStack(mInstructions[i]->mSrc[0], localVars);
 				ApplyStaticStack(mInstructions[i]->mSrc[1], localVars);
 			}
+
+			if (mInstructions[i]->mCode == IC_LEA)
+				mInstructions[i]->mDst.mMemory = mInstructions[i]->mDst.mMemoryBase = mInstructions[i]->mSrc[1].mMemory;
 		}
 
 		if (mTrueJump) mTrueJump->CollectStaticStack(lobj, localVars);
