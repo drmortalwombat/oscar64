@@ -314,7 +314,7 @@ public:
 	Declaration(const Location & loc, DecType type);
 	~Declaration(void);
 
-	uint32				mUID;
+	uint32				mUID, mPhase;
 
 	Location			mLocation, mEndLocation;
 	DecType				mType;

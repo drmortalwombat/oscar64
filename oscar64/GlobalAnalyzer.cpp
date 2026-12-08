@@ -359,14 +359,14 @@ void GlobalAnalyzer::AutoInline(void)
 
 }
 
-bool GlobalAnalyzer::MarkCycle(Declaration* rootDec, Declaration* procDec)
+bool GlobalAnalyzer::MarkCycle(Declaration* rootDec, Declaration* procDec, uint32 phase)
 {
 	if (rootDec == procDec)
 		return true;
 
-	if (!(procDec->mFlags & DTF_FUNC_ANALYZING))
+	if (procDec->mPhase != phase)
 	{
-		procDec->mFlags |= DTF_FUNC_ANALYZING;
+		procDec->mPhase = phase;
 
 		bool	cycle = false;
 		if (procDec->mType == DT_TYPE_FUNCTION)
@@ -379,10 +379,10 @@ bool GlobalAnalyzer::MarkCycle(Declaration* rootDec, Declaration* procDec)
 
 				if (mCompilerOptions & COPT_OPTIMIZE_FUNCTION_POINTER)
 				{
-					if (Find(vf) == udec && MarkCycle(rootDec, vf))
+					if (Find(vf) == udec && MarkCycle(rootDec, vf, phase))
 						cycle = true;
 				}
-				else if (vf->mBase->IsSame(procDec) && MarkCycle(rootDec, vf))
+				else if (vf->mBase->IsSame(procDec) && MarkCycle(rootDec, vf, phase))
 					cycle = true;
 			}
 		}
@@ -390,14 +390,12 @@ bool GlobalAnalyzer::MarkCycle(Declaration* rootDec, Declaration* procDec)
 		{
 			for (int i = 0; i < procDec->mCalled.Size(); i++)
 			{
-				if (MarkCycle(rootDec, procDec->mCalled[i]))
+				if (MarkCycle(rootDec, procDec->mCalled[i], phase))
 					cycle = true;
 			}
 		}
 		if (cycle)
 			procDec->mFlags |= DTF_FUNC_RECURSIVE;
-
-		procDec->mFlags &= ~DTF_FUNC_ANALYZING;
 
 		return cycle;
 	}
@@ -407,14 +405,16 @@ bool GlobalAnalyzer::MarkCycle(Declaration* rootDec, Declaration* procDec)
 
 void GlobalAnalyzer::MarkRecursions(void)
 {
+	uint32	phase = 1;
 	for (int i = 0; i < mFunctions.Size(); i++)
 	{
 		Declaration* cf = mFunctions[i];
 		for (int j = 0; j < cf->mCalled.Size(); j++)
 		{
-			if (MarkCycle(cf, cf->mCalled[j]))
+			if (MarkCycle(cf, cf->mCalled[j], phase))
 				cf->mFlags |= DTF_FUNC_RECURSIVE;
 		}
+		phase++;
 	}
 }
 

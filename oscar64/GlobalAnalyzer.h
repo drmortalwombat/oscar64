@@ -43,7 +43,7 @@ protected:
 	Declaration* Analyze(Expression* exp, Declaration* procDec, uint32 flags);
 
 	bool IsStackParam(const Declaration* pdec) const;
-	bool MarkCycle(Declaration* rootDec, Declaration* procDec);
+	bool MarkCycle(Declaration* rootDec, Declaration* procDec, uint32 phase);
 
 	uint64 GetProcFlags(Declaration* to) const;
 	void RegisterCall(Declaration* from, Declaration* to);

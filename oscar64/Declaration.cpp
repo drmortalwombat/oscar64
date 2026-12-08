@@ -1521,6 +1521,7 @@ Declaration::Declaration(const Location& loc, DecType type)
 {
 	static uint32 gUID = 0;
 	mUID = gUID++;
+	mPhase = 0;
 }
 
 Declaration::~Declaration(void)
