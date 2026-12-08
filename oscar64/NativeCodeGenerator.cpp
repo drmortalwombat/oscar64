@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"transpose"
+#define CHECK_FUNC			"move"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -36204,12 +36204,12 @@ bool NativeCodeBasicBlock::CheckSingleUseGlobalLoad(const NativeCodeBasicBlock* 
 					return false;
 				else if (ins.mFlags & NCIF_RUNTIME)
 				{
-					if (ins.UsesZeroPage(reg))
+					if (ins.ReferencesZeroPage(reg))
 						return false;
 				}
 				else if (ains.mFlags & NCIF_VOLATILE)
 					return false;
-				else if (ins.mLinkerObject && (ins.mLinkerObject->mFlags & LOBJF_NO_GLOBAL_STORES) && !ins.UsesZeroPage(reg))
+				else if (ins.mLinkerObject && (ins.mLinkerObject->mFlags & LOBJF_NO_GLOBAL_STORES) && !ins.ReferencesZeroPage(reg))
 				{
 
 				}
