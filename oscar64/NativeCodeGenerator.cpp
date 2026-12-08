@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"a"
+#define CHECK_FUNC			"f"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -39635,7 +39635,8 @@ bool NativeCodeBasicBlock::FinalCheckedSizeReduction(void)
 				mIns[i + 0].mType == ASMIT_TAY &&
 				mIns[i + 1].mType == ASMIT_LDA && HasAsmInstructionMode(ASMIT_LDY, mIns[i + 1].mMode) &&
 				mIns[i + 2].mType == ASMIT_STA && mIns[i + 2].mMode == ASMIM_ZERO_PAGE && !(mIns[i + 2].mLive & LIVE_CPU_REG_A) &&
-				mIns[i + 3].mMode == ASMIM_INDIRECT_Y && !(mIns[i + 3].mLive & (LIVE_CPU_REG_Y | LIVE_CPU_REG_Z | LIVE_MEM)))
+				mIns[i + 3].mMode == ASMIM_INDIRECT_Y && mIns[i + 2].mAddress == mIns[i + 3].mAddress &&
+				!(mIns[i + 3].mLive & (LIVE_CPU_REG_Y | LIVE_CPU_REG_Z | LIVE_MEM)))
 			{
 				mIns[j + 0] = mIns[i + 2];
 				mIns[j + 1] = mIns[i + 1]; mIns[j + 1].mType = ASMIT_LDY;
@@ -60077,7 +60078,8 @@ void NativeCodeBasicBlock::BlockSizeReduction(NativeCodeProcedure* proc, int xen
 				mIns[i + 0].mType == ASMIT_TAY &&
 				mIns[i + 1].mType == ASMIT_LDA && HasAsmInstructionMode(ASMIT_LDY, mIns[i + 1].mMode) &&
 				mIns[i + 2].mType == ASMIT_STA && mIns[i + 2].mMode == ASMIM_ZERO_PAGE && !(mIns[i + 2].mLive & LIVE_CPU_REG_A) &&
-				mIns[i + 3].mMode == ASMIM_INDIRECT_Y && !(mIns[i + 3].mLive & (LIVE_CPU_REG_Y | LIVE_CPU_REG_Z | LIVE_MEM)))
+				mIns[i + 3].mMode == ASMIM_INDIRECT_Y && mIns[i + 2].mAddress == mIns[i + 3].mAddress &&
+				!(mIns[i + 3].mLive & (LIVE_CPU_REG_Y | LIVE_CPU_REG_Z | LIVE_MEM)))
 			{
 				mIns[j + 0] = mIns[i + 2];
 				mIns[j + 1] = mIns[i + 1]; mIns[j + 1].mType = ASMIT_LDY;
@@ -76698,6 +76700,10 @@ void NativeCodeProcedure::Optimize(void)
 		mEntryBlock->RemoveUnusedResultInstructions();
 		CheckBlocks();
 	}
+
+#if DISASSEMBLE_OPT
+	DisassembleDebug("Post Op 4b1");
+#endif
 
 	ResetVisited();
 	if (mEntryBlock->DeferUnusedBitClear())
