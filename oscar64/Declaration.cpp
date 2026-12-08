@@ -3187,7 +3187,7 @@ bool Declaration::IsSame(const Declaration* dec) const
 	}
 	else if (IsReference())
 		return mBase->IsSame(dec->mBase);
-	else if (mType == DT_TYPE_STRUCT)
+	else if (mType == DT_TYPE_STRUCT || mType == DT_TYPE_UNION)
 		return mScope == dec->mScope || (mQualIdent == dec->mQualIdent && mSize == dec->mSize);
 	else if (mType == DT_TYPE_FUNCTION)
 	{
