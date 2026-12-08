@@ -1075,6 +1075,9 @@ public:
 	bool CheckForwardLowYPointer(const NativeCodeBasicBlock* block, int reg, int yreg, int at, int yval);
 	bool PatchForwardLowYPointer(const NativeCodeBasicBlock* block, int reg, int yreg, int at, int yval);
 
+	bool CheckForwardDirectYPointer(const NativeCodeBasicBlock* block, int reg, int at, int yoffset, int ymax);
+	bool PatchForwardDirectYPointer(const NativeCodeBasicBlock* block, int reg, int at, int yoffset);
+
 	bool CrossBlock16BitFlood(NativeCodeProcedure* proc);
 	bool CheckCrossBlock16BitFlood(const NativeCodeBasicBlock* block, int sreg, int dreg, int at, bool rvalid);
 	bool CheckCrossBlock16BitFloodExit(const NativeCodeBasicBlock* block, int sreg, int dreg, bool rvalid);

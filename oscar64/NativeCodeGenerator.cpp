@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"move"
+#define CHECK_FUNC			"a"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -36488,6 +36488,95 @@ bool NativeCodeBasicBlock::PatchSingleUseGlobalLoadStruct(const NativeCodeBasicB
 }
 
 
+bool NativeCodeBasicBlock::CheckForwardDirectYPointer(const NativeCodeBasicBlock* block, int reg, int at, int yoffset, int ymax)
+{
+	// Checking only current block as first optimization step
+
+	while (at < mIns.Size())
+	{
+		NativeCodeInstruction& ins(mIns[at]);
+
+		if (ins.mMode == ASMIM_ZERO_PAGE && (ins.mAddress == reg || ins.mAddress == reg + 1))
+			return false;
+		else if (ins.mMode == ASMIM_INDIRECT_Y && ins.mAddress == reg)
+		{
+			if (ins.mLive & LIVE_CPU_REG_Y)
+				return false;
+			if (!(ins.mLive & LIVE_MEM))
+				return true;
+
+			if (ymax == 0)
+			{
+				if (ins.mIns->mCode == IC_LOAD)
+					ymax = InterTypeSize[ins.mIns->mDst.mType] - 1;
+				else if (ins.mIns->mCode == IC_STORE)
+					ymax = InterTypeSize[ins.mIns->mSrc[0].mType] - 1;
+			}
+		}
+
+		if (ins.mType == ASMIT_LDY && ins.mMode == ASMIM_IMMEDIATE)
+		{
+			if (ins.mAddress == yoffset)
+				;
+			else if (ins.mAddress <= ymax && ins.mAddress == yoffset + 1)
+				yoffset++;
+			else
+				return false;
+		}
+		else if (ins.mType == ASMIT_JSR)
+		{
+			return false;
+		}
+		else if (ins.ChangesZeroPage(reg) || ins.ChangesZeroPage(reg + 1))
+			return false;
+		else if (ins.ChangesYReg())
+			return false;
+
+		at++;
+	}
+
+	return false;
+}
+
+bool NativeCodeBasicBlock::PatchForwardDirectYPointer(const NativeCodeBasicBlock* block, int reg, int at, int yoffset)
+{
+	bool	changed = false;
+
+	while (at < mIns.Size())
+	{
+		NativeCodeInstruction& ins(mIns[at]);
+
+		if (ins.mMode == ASMIM_INDIRECT_Y && ins.mAddress == reg)
+		{
+			bool	done = !(ins.mLive & LIVE_MEM);
+
+			changed = true;
+
+			if (done)
+				return changed;
+		}
+		else if (ins.mType == ASMIT_LDY && ins.mMode == ASMIM_IMMEDIATE)
+		{
+			if (ins.mAddress == yoffset)
+			{
+				ins.mType = ASMIT_NOP;
+				ins.mMode = ASMIM_IMPLIED;
+			}
+			else if (ins.mAddress == yoffset + 1)
+			{
+				ins.mType = ASMIT_INY;
+				ins.mMode = ASMIM_IMPLIED;
+				yoffset++;
+			}
+		}
+		ins.mLive |= LIVE_CPU_REG_Y;
+
+		at++;
+	}
+
+	return changed;
+}
+
 bool NativeCodeBasicBlock::CheckForwardLowYPointer(const NativeCodeBasicBlock* block, int reg, int yreg, int at, int yval)
 {
 	// Checking only current block as first optimization step
@@ -67666,6 +67755,8 @@ bool NativeCodeBasicBlock::PeepHoleOptimizerIterate5(int i, int pass)
 		mIns[i + 4].mType == ASMIT_SBC && mIns[i + 4].mMode == ASMIM_ZERO_PAGE && mIns[i + 4].mAddress == mIns[i + 1].mAddress && !(mIns[i + 4].mLive & LIVE_MEM))
 	{
 		mIns[i + 4].CopyMode(mIns[i + 0]);
+		if (mIns[i + 0].mLive & LIVE_MEM)
+			mIns[i + 4].mLive |= LIVE_MEM;
 
 		if (mIns[i + 4].RequiresYReg())
 		{
@@ -69380,6 +69471,28 @@ bool NativeCodeBasicBlock::PeepHoleOptimizerIterateN(int i, int pass)
 						mFalseJump->CheckLive();
 
 					return true;
+				}
+			}
+			else if (!(mIns[i + 2].mLive & LIVE_CPU_REG_Y))
+			{
+				mProc->ResetPatched();
+				if (CheckForwardDirectYPointer(this, mIns[i + 3].mAddress, i + 7, 0, 0))
+				{
+					mProc->ResetPatched();
+					if (PatchForwardDirectYPointer(this, mIns[i + 3].mAddress, i + 7, 0))
+					{
+						mIns[i + 2].mType = ASMIT_LDY; 
+						for(int j=2; j<7; j++)
+							mIns[i + j].mLive |= LIVE_CPU_REG_Y;
+
+						CheckLive();
+						if (mTrueJump)
+							mTrueJump->CheckLive();
+						if (mFalseJump)
+							mFalseJump->CheckLive();
+
+						return true;
+					}
 				}
 			}
 		}
