@@ -15378,9 +15378,9 @@ void NativeCodeBasicBlock::RelationalOperator(InterCodeProcedure* proc, const In
 		int		iconst = 0;
 		bool	rconst = false;
 
-		if (ins->mSrc[li].mTemp < 0 && (op == IA_CMPGES || op == IA_CMPLS) && int16(ins->mSrc[li].mIntConst) > - 32768)
+		if (ins->mSrc[li].mTemp < 0 && (op == IA_CMPGES || op == IA_CMPLS) && int16(ins->mSrc[li].mIntConst) < 32767)
 		{
-			iconst = int(ins->mSrc[li].mIntConst) - 1;
+			iconst = int(ins->mSrc[li].mIntConst) + 1;
 			rconst = true;
 			li = ri; ri = 1 - li;
 
