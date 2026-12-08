@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"f"
+#define CHECK_FUNC			"knows"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -36698,6 +36698,7 @@ bool NativeCodeBasicBlock::CheckForwardSumYPointer(const NativeCodeBasicBlock* b
 					return false;
 				if (ypval != -1 && (((yval - ypval) + 3) & 0xff) > 7)
 					return false;
+
 				if (!(ins.mLive & LIVE_MEM))
 					return true;
 
@@ -43258,13 +43259,28 @@ bool NativeCodeBasicBlock::MoveIndirectLoadStoreDownY(int at)
 					mIns[at + 2].mType = ASMIT_NOP; mIns[at + 2].mMode = ASMIM_IMPLIED;
 					block->mIns.Insert(j, NativeCodeInstruction(mIns[at + 0].mIns, ASMIT_LDY, ASMIM_IMMEDIATE, mIns[at + 0].mAddress));
 
+					int k = j;
 					while (block != this)
 					{
+						for (int i = 0; i < k; i++)
+						{
+							if (block->mIns[i].mMode == ASMIM_INDIRECT_Y && block->mIns[i].mAddress == saddr)
+								block->mIns[i].mLive |= LIVE_MEM;
+						}
+
 						block->mEntryRequiredRegs += saddr;
 						block->mEntryRequiredRegs += saddr + 1;
 						block = block->mEntryBlocks[0];
 						block->mExitRequiredRegs += saddr;
 						block->mExitRequiredRegs += saddr + 1;
+
+						k = block->mIns.Size();
+					}
+
+					for (int i = at; i < k; i++)
+					{
+						if (mIns[i].mMode == ASMIM_INDIRECT_Y && mIns[i].mAddress == saddr)
+							mIns[i].mLive |= LIVE_MEM;
 					}
 
 					return true;
