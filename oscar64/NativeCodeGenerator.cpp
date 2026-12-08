@@ -59243,6 +59243,9 @@ bool NativeCodeBasicBlock::BlockSizeCopyReduction(NativeCodeProcedure* proc, int
 						}
 					}
 
+					if (mIns[si + 0].mLinkerObject == mIns[si + 1].mLinkerObject && mIns[si + 0].mAddress > mIns[si + 1].mAddress && mIns[si + 1].mAddress + i > mIns[si + 0].mAddress)
+						ordered = true;
+
 					int	sz = 3 + 4 * k;
 					for (int j = 0; j < k; j++)
 					{
