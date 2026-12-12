@@ -73014,6 +73014,8 @@ void NativeCodeBasicBlock::CheckAsmCode(void)
 			if (mIns[j].mMode == ASMIM_ABSOLUTE || mIns[j].mMode == ASMIM_ABSOLUTE_Y || mIns[j].mMode == ASMIM_ABSOLUTE_X)
 				assert(mIns[j].mLinkerObject != nullptr || mIns[j].mAddress > 0);
 #endif
+			if (mIns[j].mType == ASMIT_RTS)
+				assert(this == mProc->mExitBlock);
 		}
 
 		if (mTrueJump) mTrueJump->CheckAsmCode();
@@ -76775,6 +76777,11 @@ void NativeCodeProcedure::Optimize(void)
 #endif
 
 #endif
+#if _DEBUG
+	ResetVisited();
+	mEntryBlock->CheckAsmCode();
+#endif
+
 }
 
 void NativeCodeProcedure::BuildDataFlowSets(void)

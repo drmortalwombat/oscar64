@@ -1691,21 +1691,22 @@ static int64 ConstantFolding(InterOperator oper, InterType type, int64 val1, int
 	{
 	case IA_ADDU:
 		return (val1 + val2) & UnsignedTypeMax(type);
-		break;
 	case IA_ADDS:
+		val1 = ToTypedSigned(val1, type);
+		val2 = ToTypedSigned(val2, type);
 		return val1 + val2;
-		break;
 	case IA_SUBU:
 		return (val1 - val2) & UnsignedTypeMax(type);;
-		break;
 	case IA_SUBS:
+		val1 = ToTypedSigned(val1, type);
+		val2 = ToTypedSigned(val2, type);
 		return val1 - val2;
-		break;
 	case IA_MULU:
 		return val1 * val2 & UnsignedTypeMax(type);
 	case IA_MULS:
+		val1 = ToTypedSigned(val1, type);
+		val2 = ToTypedSigned(val2, type);
 		return val1 * val2;
-
 	case IA_DIVU:
 		if (val2)
 		{
@@ -1720,6 +1721,9 @@ static int64 ConstantFolding(InterOperator oper, InterType type, int64 val1, int
 			return 0;
 		break;
 	case IA_DIVS:
+		val1 = ToTypedSigned(val1, type);
+		val2 = ToTypedSigned(val2, type);
+
 		if (val2)
 			return val1 / val2;
 		else
@@ -1739,6 +1743,9 @@ static int64 ConstantFolding(InterOperator oper, InterType type, int64 val1, int
 			return 0;
 		break;
 	case IA_MODS:
+		val1 = ToTypedSigned(val1, type);
+		val2 = ToTypedSigned(val2, type);
+
 		if (val2)
 			return val1 % val2;
 		else
