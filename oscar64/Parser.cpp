@@ -2010,27 +2010,34 @@ uint8* Parser::ParseStringLiteral(int & msize)
 
 Expression* Parser::DefaultInitExpression(Expression* vexp)
 {
-	Expression* exp = nullptr;
 	Declaration* dtype = vexp->mDecType;
+	Declaration* value;
 
 	if (dtype->mType == DT_TYPE_INTEGER)
+		value = TheZeroIntegerConstDeclaration;
+	else if (dtype->mType == DT_TYPE_ARRAY && (!(mCompilerOptions & COPT_CPLUSPLUS) || dtype->mBase->IsSimpleType()))
 	{
-		Expression* rexp = new Expression(mScanner->mLocation, EX_CONSTANT);
-		rexp->mDecValue = TheZeroIntegerConstDeclaration;
-		rexp->mDecType = dtype;
-
-		exp = new Expression(rexp->mLocation, EX_INITIALIZATION);
-		exp->mToken = TK_ASSIGN;
-		exp->mLeft = vexp;
-		exp->mRight = rexp;
-		exp->mDecType = dtype;
+		// An empty constant aggregate leaves every byte of the array zero.
+		value = new Declaration(mScanner->mLocation, DT_CONST_STRUCT);
+		value->mBase = dtype;
+		value->mSize = dtype->mSize;
+		value->mSection = mDataSection;
 	}
 	else
 	{
 		mErrors->Error(mScanner->mLocation, EERR_INVALID_INITIALIZER, "Invalid initializer");
-		exp = new Expression(mScanner->mLocation, EX_VOID);
+		return new Expression(mScanner->mLocation, EX_VOID);
 	}
 
+	Expression* rexp = new Expression(mScanner->mLocation, EX_CONSTANT);
+	rexp->mDecValue = value;
+	rexp->mDecType = dtype;
+
+	Expression* exp = new Expression(rexp->mLocation, EX_INITIALIZATION);
+	exp->mToken = TK_ASSIGN;
+	exp->mLeft = vexp;
+	exp->mRight = rexp;
+	exp->mDecType = dtype;
 	return exp;
 }
 
