@@ -84,12 +84,8 @@ InterCodeGenerator::ExValue InterCodeGenerator::Dereference(InterCodeProcedure* 
 
 		if (v.mReference == 1)
 		{
-			if (v.mType->mType == DT_TYPE_ENUM && !v.mBits)
-			{
-				ins->mDst.mRange.LimitMin(v.mType->mMinValue);
-				ins->mDst.mRange.LimitMax(v.mType->mMaxValue);
-			}
-			else if (v.mType->mType == DT_TYPE_INTEGER && !v.mBits)
+			// Stored enum values need not correspond to named enumerators.
+			if ((v.mType->mType == DT_TYPE_INTEGER || v.mType->mType == DT_TYPE_ENUM) && !v.mBits)
 			{
 				if (limit > 0)
 				{
@@ -160,12 +156,6 @@ InterCodeGenerator::ExValue InterCodeGenerator::Dereference(InterCodeProcedure* 
 			srins->mSrc[0] = crsins->mDst;
 			srins->mNumOperands = 2;
 			block->Append(srins);
-			
-			if (v.mType->mType == DT_TYPE_ENUM)
-			{
-				srins->mDst.mRange.LimitMin(v.mType->mMinValue);
-				srins->mDst.mRange.LimitMax(v.mType->mMaxValue);
-			}
 
 			// Promote unsigned bitfields that fit into a signed int to signed int
 			Declaration* vtype = v.mType;

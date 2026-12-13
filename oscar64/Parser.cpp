@@ -1294,9 +1294,6 @@ Declaration* Parser::ParseBaseTypeDeclaration(uint64 flags, bool qualified, Decl
 					else
 						break;
 				}
-				// Enumerator values constrain the optimiser's range for every enum.
-				dec->mMinValue = minValue;
-				dec->mMaxValue = maxValue;
 
 				if ( ! baseClass)
 				{
