@@ -9605,6 +9605,7 @@ void InterCodeBasicBlock::SimplifyIntegerRangeRelops(void)
 				mTrueJump->mNumEntries--;
 				mTrueJump->WarnUnreachable();
 				mTrueJump = mFalseJump;
+				mTrueValueRange = mFalseValueRange;
 				mFalseJump = nullptr;
 				bins->mCode = IC_JUMP;
 				bins->mSrc[0].mTemp = -1;
@@ -9642,6 +9643,7 @@ void InterCodeBasicBlock::SimplifyIntegerRangeRelops(void)
 				mTrueJump->mNumEntries--;
 				mTrueJump->WarnUnreachable();
 				mTrueJump = mFalseJump;
+				mTrueValueRange = mFalseValueRange;
 				mFalseJump = nullptr;
 				bins->mCode = IC_JUMP;
 				bins->mSrc[0].mTemp = -1;
