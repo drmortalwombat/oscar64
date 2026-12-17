@@ -23,13 +23,22 @@ int main(void)
 			// Loop while we have more lines
 
 			int ch;
-			while((ch = krnio_chrin()) > 0)
+			while(krnio_status() == 0)
 			{
+				unsigned address;
 				unsigned line;
 				char	buff[40];			
 			
-				// Skip second basic link byte	
-				krnio_chrin();
+				// Read the address of the next BASIC line.
+			
+				ch = krnio_chrin();
+				address = ch;
+				ch = krnio_chrin();
+				address += 256 * ch;
+				
+				// If the pointer to the next BASIC line is 0 we are done.
+				
+				if (address == 0) break;
 				
 				// Read line number (size in blocks)
 				ch = krnio_chrin();
