@@ -179,7 +179,7 @@ void Parser::AddAnonymousStructMembers(int offset, Declaration* pstruct, Declara
 	}
 }
 
-Declaration* Parser::ParseStructDeclaration(uint64 flags, DecType dt, Declaration* ptempl)
+Declaration* Parser::ParseStructDeclaration(uint64 flags, DecType dt, bool definingType, Declaration* ptempl)
 {
 	const Ident* structName = nullptr;
 
@@ -223,7 +223,7 @@ Declaration* Parser::ParseStructDeclaration(uint64 flags, DecType dt, Declaratio
 			}
 		}
 	}
-	else if ((mCompilerOptions & COPT_CPLUSPLUS) && mScope->mLevel < SLEVEL_CLASS)
+	else if ((mCompilerOptions & COPT_CPLUSPLUS) && mScope->mLevel < SLEVEL_CLASS && !definingType)
 	{
 		mErrors->Error(mScanner->mLocation, EERR_INVALID_IDENTIFIER, "Invalid unnamed struct on global level");
 	}
@@ -264,7 +264,7 @@ Declaration* Parser::ParseStructDeclaration(uint64 flags, DecType dt, Declaratio
 		else if (ConsumeTokenIf(TK_PRIVATE))
 			pflags |= DTF_PRIVATE | DTF_PROTECTED;
 
-		Declaration* pdec = ParseBaseTypeDeclaration(0, false);
+		Declaration* pdec = ParseBaseTypeDeclaration(0, false, false);
 		if (pdec)
 		{
 			if (pdec->mType == DT_TYPE_STRUCT)
@@ -860,7 +860,7 @@ Declaration* Parser::ParseBaseTypeQualify(bool qualified, Declaration* dec, cons
 	return dec;
 }
 
-Declaration* Parser::ParseBaseTypeDeclaration(uint64 flags, bool qualified, Declaration* ptempl)
+Declaration* Parser::ParseBaseTypeDeclaration(uint64 flags, bool qualified, bool definingType, Declaration* ptempl)
 {
 	Declaration* dec = nullptr;
 	const Ident* pident = nullptr;
@@ -930,19 +930,19 @@ Declaration* Parser::ParseBaseTypeDeclaration(uint64 flags, bool qualified, Decl
 
 	case TK_CONST:
 		mScanner->NextToken();
-		return ParseBaseTypeDeclaration(flags | DTF_CONST, qualified);
+		return ParseBaseTypeDeclaration(flags | DTF_CONST, qualified, definingType);
 
 	case TK_VOLATILE:
 		mScanner->NextToken();
-		return ParseBaseTypeDeclaration(flags | DTF_VOLATILE, qualified);
+		return ParseBaseTypeDeclaration(flags | DTF_VOLATILE, qualified, definingType);
 
 	case TK_MEMMAP:
 		mScanner->NextToken();
-		return ParseBaseTypeDeclaration(flags | DTF_MEMMAP, qualified);
+		return ParseBaseTypeDeclaration(flags | DTF_MEMMAP, qualified, definingType);
 
 	case TK_TYPENAME:
 		mScanner->NextToken();
-		return ParseBaseTypeDeclaration(flags, qualified);
+		return ParseBaseTypeDeclaration(flags, qualified, definingType);
 
 	case TK_LONG:
 		dec = new Declaration(mScanner->mLocation, DT_TYPE_INTEGER);
@@ -1351,13 +1351,13 @@ Declaration* Parser::ParseBaseTypeDeclaration(uint64 flags, bool qualified, Decl
 		break;
 	}
 	case TK_STRUCT:
-		dec = ParseStructDeclaration(flags, DT_TYPE_STRUCT, ptempl);
+		dec = ParseStructDeclaration(flags, DT_TYPE_STRUCT, definingType, ptempl);
 		break;
 	case TK_CLASS:
-		dec = ParseStructDeclaration(flags | DTF_PRIVATE | DTF_PROTECTED, DT_TYPE_STRUCT, ptempl);
+		dec = ParseStructDeclaration(flags | DTF_PRIVATE | DTF_PROTECTED, DT_TYPE_STRUCT, definingType, ptempl);
 		break;
 	case TK_UNION:
-		dec = ParseStructDeclaration(flags, DT_TYPE_UNION, ptempl);
+		dec = ParseStructDeclaration(flags, DT_TYPE_UNION, definingType, ptempl);
 		break;
 	default:
 		mErrors->Error(mScanner->mLocation, EERR_SYNTAX, "Declaration starts with invalid token", TokenNames[mScanner->mToken]);
@@ -1677,7 +1677,7 @@ Declaration * Parser::ParseFunctionDeclaration(Declaration* bdec)
 				break;
 			}
 
-			Declaration* bdec = ParseBaseTypeDeclaration(0, true);
+			Declaration* bdec = ParseBaseTypeDeclaration(0, true, false);
 //			if (bdec->mType == DT_PACK_TEMPLATE)
 //				ConsumeToken(TK_ELLIPSIS);
 
@@ -6202,7 +6202,7 @@ Declaration* Parser::ParseDeclaration(Declaration * pdec, bool variable, bool ex
 		if ((mCompilerOptions & COPT_CPLUSPLUS) && pthis && mScanner->mToken == TK_OPERATOR)
 		{
 			mScanner->NextToken();
-			bdec = ParseBaseTypeDeclaration(typeFlags, false);
+			bdec = ParseBaseTypeDeclaration(typeFlags, false, definingType);
 
 			Declaration* ctdec = ParseFunctionDeclaration(bdec);
 
@@ -6252,7 +6252,7 @@ Declaration* Parser::ParseDeclaration(Declaration * pdec, bool variable, bool ex
 			return cdec;
 		}
 
-		bdec = ParseBaseTypeDeclaration(typeFlags, false, ptempl);
+		bdec = ParseBaseTypeDeclaration(typeFlags, false, definingType, ptempl);
 	}
 
 	Declaration* rdec = nullptr, * ldec = nullptr;
@@ -6487,7 +6487,7 @@ Declaration* Parser::ParseDeclaration(Declaration * pdec, bool variable, bool ex
 			}
 			else if (ConsumeTokenIf(TK_OPERATOR))
 			{
-				Declaration* tdec = ParseBaseTypeDeclaration(0, true);
+				Declaration* tdec = ParseBaseTypeDeclaration(0, true, false);
 
 				Declaration* ctdec = ParseFunctionDeclaration(tdec);
 
@@ -7757,7 +7757,7 @@ Expression* Parser::ParseLambdaExpression(void)
 
 Declaration* Parser::ParseTypeID(bool tid, Declaration* bdec)
 {
-	Declaration	*	dec = bdec ? bdec : ParseBaseTypeDeclaration(0, true);
+	Declaration	*	dec = bdec ? bdec : ParseBaseTypeDeclaration(0, true, false);
 
 	while (ConsumeTokenIf(TK_MUL))
 		dec = dec->BuildPointer(mScanner->mLocation);
@@ -7993,7 +7993,7 @@ Expression* Parser::ParseSimpleExpression(bool lhs, bool tid)
 	case TK_UNSIGNED:
 	case TK_SIGNED:
 	case TK_CONST:
-		dec = ParseBaseTypeDeclaration(0, true);
+		dec = ParseBaseTypeDeclaration(0, true, false);
 		if (!tid && mScanner->mToken == TK_OPEN_PARENTHESIS)
 		{
 			mScanner->NextToken();
@@ -9831,7 +9831,7 @@ Expression* Parser::ParseNewOperator(void)
 		placement = true;
 	}
 
-	Declaration* dec = ParseBaseTypeDeclaration(0, true);
+	Declaration* dec = ParseBaseTypeDeclaration(0, true, false);
 	while (ConsumeTokenIf(TK_MUL))
 		dec = dec->BuildPointer(mScanner->mLocation);
 
@@ -13615,7 +13615,7 @@ void Parser::ParseTemplateDeclarationBody(Declaration * tdec, Declaration * pthi
 		ConsumeTokenIf(TK_FORCEINLINE);
 		ConsumeTokenIf(TK_CONSTEXPR);
 
-		Declaration* bdec = ParseBaseTypeDeclaration(0, true);
+		Declaration* bdec = ParseBaseTypeDeclaration(0, true, false);
 		Declaration* adec = nullptr;
 
 		if (ConsumeTokenIf(TK_COLCOLON))
@@ -13666,7 +13666,7 @@ void Parser::ParseTemplateDeclarationBody(Declaration * tdec, Declaration * pthi
 			else if (mScanner->mToken == TK_OPERATOR)
 			{
 				mScanner->NextToken();
-				Declaration* rdec = ParseBaseTypeDeclaration(0, false);
+				Declaration* rdec = ParseBaseTypeDeclaration(0, false, false);
 
 				Declaration* ctdec = ParseFunctionDeclaration(bdec);
 				ctdec->mBase = rdec;
