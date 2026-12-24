@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"knows"
+#define CHECK_FUNC			"f"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -46120,7 +46120,7 @@ bool NativeCodeBasicBlock::MoveStoreXUp(int at)
 		}
 		else
 		{
-			if (mIns[at - 1].mType == ASMIT_LDX || mIns[at - 1].mType == ASMIT_TAX || mIns[at - 1].mType == ASMIT_TXA)
+			if (mIns[at - 1].mType == ASMIT_LDX || mIns[at - 1].mType == ASMIT_TAX || mIns[at - 1].mType == ASMIT_TXA || mIns[at - 1].mType == ASMIT_CPX)
 				return done;
 			else if (mIns[at - 1].ChangesXReg() || mIns[at - 1].mType == ASMIT_STX)
 				return done;
@@ -72690,7 +72690,7 @@ bool NativeCodeBasicBlock::PeepHoleOptimizerExits(int pass)
 
 		if (block->mIns[0].mType == ASMIT_TAX && HasAsmInstructionMode(ASMIT_LDX, mIns[sz - 1].mMode))
 		{
-			mIns[0].mType = ASMIT_LDX; mIns[0].mLive |= LIVE_CPU_REG_X | LIVE_CPU_REG_Z;
+			mIns[sz - 1].mType = ASMIT_LDX; mIns[sz - 1].mLive |= LIVE_CPU_REG_X | LIVE_CPU_REG_Z;
 			mExitRequiredRegs += CPU_REG_X;
 
 			mBranch = block->mBranch;
@@ -72709,7 +72709,7 @@ bool NativeCodeBasicBlock::PeepHoleOptimizerExits(int pass)
 		}
 		else if (block->mIns[0].mType == ASMIT_TAY && HasAsmInstructionMode(ASMIT_LDY, mIns[sz - 1].mMode))
 		{
-			mIns[0].mType = ASMIT_LDY; mIns[0].mLive |= LIVE_CPU_REG_Y | LIVE_CPU_REG_Z;
+			mIns[sz - 1].mType = ASMIT_LDY; mIns[sz - 1].mLive |= LIVE_CPU_REG_Y | LIVE_CPU_REG_Z;
 			mExitRequiredRegs += CPU_REG_Y;
 
 			mBranch = block->mBranch;

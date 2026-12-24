@@ -1261,7 +1261,7 @@ Declaration * GlobalAnalyzer::Analyze(Expression* exp, Declaration* procDec, uin
 				if (pex->mType == EX_CALL && IsStackParam(pex->mDecType) && !(pdec && (pdec->mBase->mType == DT_TYPE_REFERENCE || pdec->mBase->mType == DT_TYPE_RVALUEREF)))
 					ldec->mBase->mFlags |= DTF_STACKCALL;
 
-				RegisterProc(Analyze(pex, procDec, (pdec && pdec->mBase->IsReference()) ? ANAFL_LHS : ANAFL_RHS));
+				RegisterProc(Analyze(pex, procDec, (pdec && pdec->mBase->IsReference() || pex->mDecType->mType == DT_TYPE_ARRAY) ? (ANAFL_LHS | ANAFL_ALIAS) : ANAFL_RHS));
 
 				if (!pdec && (ftdec->mFlags & DTF_VARIADIC))
 				{
