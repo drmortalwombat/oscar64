@@ -5341,6 +5341,7 @@ InterCodeGenerator::ExValue InterCodeGenerator::TranslateExpression(Declaration*
 			zins->mDst.mTemp = proc->AddTemporary(zins->mDst.mType);
 			zins->mConst.mType = zins->mDst.mType;
 			zins->mConst.mIntConst = 0;
+			zins->mConst.mMemory = IM_ABSOLUTE;
 			block->Append(zins);
 
 			InterInstruction	*	ins = new InterInstruction(MapLocation(exp, inlineMapper), IC_RELATIONAL_OPERATOR);
@@ -6518,7 +6519,7 @@ void InterCodeGenerator::TranslateLogic(Declaration* procType, InterCodeProcedur
 		else
 		{
 			vr = Dereference(proc, exp, block, inlineMapper, vr);
-			if (!vr.mType->IsSimpleType())
+			if (!vr.mType->IsSimpleType() && vr.mType->mType != DT_TYPE_FUNCTION)
 				mErrors->Error(exp->mLocation, EERR_INCOMPATIBLE_TYPES, "Not a valid condition value");
 		}
 				

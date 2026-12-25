@@ -7,7 +7,7 @@
 
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\cldiss.txt"
-#define CHECK_FUNC			"main"
+#define CHECK_FUNC			"isnull"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -4519,7 +4519,7 @@ void ValueSet::UpdateValue(InterCodeBasicBlock * block, InterInstruction * ins, 
 					ins->mSrc[0].mTemp = -1;
 					ins->mNumOperands = 0;
 				}
-				else if (tins->mConst.mMemory == IM_GLOBAL || tins->mConst.mMemory == IM_LOCAL || tins->mConst.mMemory == IM_PARAM || tins->mConst.mMemory == IM_FPARAM)
+				else if (tins->mConst.mMemory == IM_GLOBAL || tins->mConst.mMemory == IM_PROCEDURE || tins->mConst.mMemory == IM_LOCAL || tins->mConst.mMemory == IM_PARAM || tins->mConst.mMemory == IM_FPARAM)
 				{
 					ins->mCode = IC_JUMP;
 					ins->mSrc[0].mTemp = -1;
