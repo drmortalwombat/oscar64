@@ -8,7 +8,7 @@
 #define REYCLE_JUMPS		1
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\ntivdiss.txt"
-#define CHECK_FUNC			"f"
+#define CHECK_FUNC			"show"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -2573,6 +2573,30 @@ bool NativeCodeInstruction::UsesMemoryOf(const NativeCodeInstruction& ins) const
 	else
 		return false;
 		
+}
+
+bool NativeCodeInstruction::ReferencesMemoryOf(const NativeCodeInstruction& ins) const
+{
+	if (ins.mMode == ASMIM_ZERO_PAGE)
+		return ReferencesZeroPage(ins.mAddress);
+	else if (UsesAddress() || ChangesAddress())
+	{
+		if (ins.mMode == ASMIM_ABSOLUTE && mMode == ASMIM_ABSOLUTE)
+			return mLinkerObject == ins.mLinkerObject && mAddress == ins.mAddress;
+		else if (
+			(ins.mMode == ASMIM_ABSOLUTE || ins.mMode == ASMIM_ABSOLUTE_X || ins.mMode == ASMIM_ABSOLUTE_Y) &&
+			(mMode == ASMIM_ABSOLUTE || mMode == ASMIM_ABSOLUTE_X || mMode == ASMIM_ABSOLUTE_Y))
+			return mLinkerObject == ins.mLinkerObject;
+		else if (ins.mMode == ASMIM_INDIRECT_Y || mMode == ASMIM_INDIRECT_Y)
+			return true;
+		else
+			return false;
+	}
+	else if (mType == ASMIT_JSR)
+		return true;
+	else
+		return false;
+
 }
 
 
@@ -47357,7 +47381,7 @@ bool NativeCodeBasicBlock::MoveLoadLogicStoreAbsUp(int at)
 		if (mIns[at + 1].mMode == ASMIM_ZERO_PAGE && mIns[j].ChangesZeroPage(mIns[at + 1].mAddress))
 			return false;
 
-		if (mIns[j].UsesMemoryOf(mIns[at + 2]))
+		if (mIns[j].ReferencesMemoryOf(mIns[at + 2]))
 			return false;
 		if (mIns[at + 2].mMode == ASMIM_ABSOLUTE_X && mIns[j].ChangesXReg())
 			return false;
@@ -47541,7 +47565,7 @@ bool NativeCodeBasicBlock::MoveLoadEorImmStoreUp(int at)
 
 		if (mIns[j].ChangesZeroPage(mIns[at + 0].mAddress))
 			return false;
-		if (mIns[j].UsesMemoryOf(mIns[at + 2]))
+		if (mIns[j].ReferencesMemoryOf(mIns[at + 2]))
 			return false;
 		if (mIns[j].mFlags & vol)
 			return false;
@@ -75166,6 +75190,8 @@ void NativeCodeProcedure::Optimize(void)
 		} while (changed && t < 20);
 #endif
 
+		if (step == 0 && cnt == 0) DisassembleDebug("First 0");
+
 		BuildDataFlowSets();
 		ResetVisited();
 		mEntryBlock->RemoveUnusedResultInstructions();
@@ -75213,11 +75239,15 @@ void NativeCodeProcedure::Optimize(void)
 
 		CheckBlocks();
 
+		if (step == 0 && cnt == 0) DisassembleDebug("First 1");
+
 #if 1
 		ResetVisited();
 		if (mEntryBlock->PeepHoleOptimizer(step))
 			changed = true;
 #endif
+
+		if (step == 0 && cnt == 0) DisassembleDebug("First 2");
 
 		if (step == 2)
 		{

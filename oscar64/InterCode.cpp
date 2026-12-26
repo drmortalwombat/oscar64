@@ -7,7 +7,7 @@
 
 #define DISASSEMBLE_OPT		0
 #define DISASSEMBLE_FILE	"r:\\cldiss.txt"
-#define CHECK_FUNC			"isnull"
+#define CHECK_FUNC			"shift"
 
 static bool CheckFunc;
 static bool CheckCase;
@@ -18197,7 +18197,7 @@ bool InterCodeBasicBlock::ForwardDiamondMovedTemp(void)
 
 								if (j < tblock->mInstructions.Size() && tblock->mInstructions[j]->mDst.mTemp == ttemp)
 								{
-									if (!tblock->IsTempModifiedOnPath(stemp, j + 1))
+									if (!tblock->IsTempReferencedOnPath(stemp, j + 1))
 									{
 										tblock->mInstructions[j]->mDst.mTemp = stemp;
 
@@ -22415,7 +22415,7 @@ void InterCodeBasicBlock::EliminateDoubleLoopCounter(void)
 									ins->mSrc[0].mRange = eblock->mInstructions[sz - 3]->mSrc[1].mRange;
 									ins->mDst.mRange = eblock->mInstructions[sz - 3]->mSrc[1].mRange;
 
-									eblock->mInstructions.Insert(0, ins);
+									eblock->mInstructions.Insert(sz - 2, ins);
 								}
 							}
 						}
